@@ -46,10 +46,10 @@ data class LockWidgetConfig(
 ) {
   companion object {
     fun defaults(): List<LockWidgetConfig> = listOf(
-      LockWidgetConfig(LockWidgetType.HIJRI_DATE, enabled = true, compact = true, order = 0),
-      LockWidgetConfig(LockWidgetType.AYET_CARD, enabled = true, compact = false, order = 1),
-      LockWidgetConfig(LockWidgetType.PRAYER_TIMES, enabled = true, compact = false, order = 2),
-      LockWidgetConfig(LockWidgetType.ZIKIRMATIK, enabled = true, compact = true, order = 3),
+      LockWidgetConfig(LockWidgetType.AYET_CARD, enabled = true, compact = false, order = 0),
+      LockWidgetConfig(LockWidgetType.HIJRI_DATE, enabled = false, compact = true, order = 1),
+      LockWidgetConfig(LockWidgetType.PRAYER_TIMES, enabled = false, compact = false, order = 2),
+      LockWidgetConfig(LockWidgetType.ZIKIRMATIK, enabled = false, compact = true, order = 3),
       LockWidgetConfig(LockWidgetType.ESMA_UL_HUSNA, enabled = false, compact = true, order = 4),
       LockWidgetConfig(LockWidgetType.DAILY_NIYET, enabled = false, compact = false, order = 5),
     )
@@ -84,7 +84,7 @@ data class TurkishCity(
 
 data class LockScreenSettings(
   val isLockScreenEnabled: Boolean = true,
-  val autoUpdateSystemLockWallpaper: Boolean = false,
+  val autoUpdateSystemLockWallpaper: Boolean = true,
   val themeStyle: LockThemeStyle = LockThemeStyle.MEDINA_EMERALD,
   val customWallpaperUri: String? = null,
   val wallpaperDimAlpha: Float = 0.45f,

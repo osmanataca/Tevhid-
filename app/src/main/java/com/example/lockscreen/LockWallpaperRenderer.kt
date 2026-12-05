@@ -182,14 +182,21 @@ object LockWallpaperRenderer {
       null
     }
 
+    val showHijri = settings.widgets.any { it.type == com.example.model.LockWidgetType.HIJRI_DATE && it.enabled }
+    val showPrayer = settings.widgets.any { it.type == com.example.model.LockWidgetType.PRAYER_TIMES && it.enabled }
+    val footerParts = buildList {
+      if (showHijri) add(hijri)
+      if (showPrayer) add("${schedule.nextPrayer.nameTr} ${schedule.nextPrayer.formattedTime}")
+    }
+
     var contentHeight = innerPad * 2
     if (settings.showSurahBadge) contentHeight += badgePaint.textSize * 2.0f
     if (arabicLayout != null) contentHeight += arabicLayout.height + width * 0.03f
-    if (turkishLayout != null) contentHeight += turkishLayout.height + width * 0.03f
-    contentHeight += metaPaint.textSize * 2.2f
+    if (turkishLayout != null) contentHeight += turkishLayout.height + width * 0.02f
+    if (footerParts.isNotEmpty()) contentHeight += metaPaint.textSize * 2.2f
 
-    // Position card cleanly below the native system lock clock (around 42%-78% of screen height)
-    val cardTop = (height * 0.44f).coerceAtMost(height - contentHeight - height * 0.14f)
+    // Position Ayet card directly beneath the phone's system lock screen clock
+    val cardTop = (height * 0.30f).coerceAtMost(height - contentHeight - height * 0.14f)
     val cardBottom = cardTop + contentHeight
     val cornerRadius = width * 0.045f
 
@@ -206,7 +213,7 @@ object LockWallpaperRenderer {
     val textLeft = marginH + innerPad
 
     if (settings.showSurahBadge) {
-      val badge = "TEVHİD • ${verse.reference.uppercase()}"
+      val badge = verse.reference.uppercase()
       canvas.drawText(badge, textLeft, cursorY + badgePaint.textSize, badgePaint)
       cursorY += badgePaint.textSize * 2.0f
     }
@@ -224,11 +231,12 @@ object LockWallpaperRenderer {
       canvas.translate(textLeft, cursorY)
       turkishLayout.draw(canvas)
       canvas.restore()
-      cursorY += turkishLayout.height + width * 0.03f
+      cursorY += turkishLayout.height + width * 0.02f
     }
 
-    val footerText = "$hijri  •  ${schedule.nextPrayer.nameTr} ${schedule.nextPrayer.formattedTime}"
-    canvas.drawText(footerText, textLeft, cursorY + metaPaint.textSize, metaPaint)
+    if (footerParts.isNotEmpty()) {
+      canvas.drawText(footerParts.joinToString("  •  "), textLeft, cursorY + metaPaint.textSize, metaPaint)
+    }
   }
 
   private fun loadBitmapFromUri(context: Context, uriString: String): Bitmap? {

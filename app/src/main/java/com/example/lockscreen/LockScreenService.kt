@@ -31,10 +31,14 @@ class LockScreenService : Service() {
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private lateinit var settingsStore: SettingsDataStore
 
+  @Volatile
+  private var lastOffAdvanceMs: Long = 0L
+
   private val screenStateReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       when (intent.action) {
         Intent.ACTION_SCREEN_OFF -> {
+          lastOffAdvanceMs = System.currentTimeMillis()
           serviceScope.launch {
             settingsStore.advanceVerseOnLockEvent()
             val updated = settingsStore.currentSettings()
@@ -53,7 +57,12 @@ class LockScreenService : Service() {
           }
         }
         Intent.ACTION_SCREEN_ON -> {
+          val now = System.currentTimeMillis()
+          val shouldFallbackAdvance = now - lastOffAdvanceMs > 3_000L && lastOffAdvanceMs == 0L
           serviceScope.launch {
+            if (shouldFallbackAdvance) {
+              settingsStore.advanceVerseOnLockEvent()
+            }
             val updated = settingsStore.currentSettings()
             if (updated.isLockScreenEnabled) {
               launchLockScreenOverlay()
@@ -61,15 +70,7 @@ class LockScreenService : Service() {
           }
         }
         Intent.ACTION_USER_PRESENT -> {
-          serviceScope.launch {
-            val current = settingsStore.currentSettings()
-            if (current.autoUpdateSystemLockWallpaper) {
-              settingsStore.advanceVerseOnLockEvent()
-              val next = settingsStore.currentSettings()
-              LockWallpaperRenderer.applyToSystemLockScreen(this@LockScreenService, next)
-              TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
-            }
-          }
+          lastOffAdvanceMs = 0L
         }
       }
     }

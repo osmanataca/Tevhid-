@@ -2,21 +2,33 @@ package com.example
 
 import com.example.data.PrayerTimeCalculator
 import com.example.data.VerseRepository
+import com.example.model.LockScreenSettings
+import com.example.model.LockWidgetType
 import com.example.model.TurkishCity
 import com.example.model.VerseCategory
 import java.util.Calendar
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExampleUnitTest {
   @Test
-  fun verseRepository_hasCuratedVersesAndPicksNext() {
-    assertTrue(VerseRepository.verses.size >= 30)
-    val first = VerseRepository.findById(1)
-    val next = VerseRepository.pickNextVerse(first.id, null)
-    assertNotEquals(first.id, next.id)
+  fun verseRepository_hasOverHundredVersesAndAvoidsRecentRepeats() {
+    assertTrue(VerseRepository.verses.size >= 100)
+    val recent = (1..20).toSet()
+    val picked = VerseRepository.pickNextVerse(currentId = 1, category = null, recentIds = recent)
+    assertNotEquals(1, picked.id)
+    assertFalse(picked.id in recent)
+  }
+
+  @Test
+  fun defaultLockScreen_showsOnlyAyetWidgetBelowClock() {
+    val defaults = LockScreenSettings()
+    val enabled = defaults.widgets.filter { it.enabled }
+    assertEquals(1, enabled.size)
+    assertEquals(LockWidgetType.AYET_CARD, enabled.first().type)
   }
 
   @Test

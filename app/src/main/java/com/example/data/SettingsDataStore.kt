@@ -48,8 +48,15 @@ class SettingsDataStore(private val context: Context) {
     val ZIKIR_PHRASE_INDEX = intPreferencesKey("zikir_phrase_index")
     val DAILY_NIYET = stringPreferencesKey("daily_niyet")
     val WIDGETS_SERIALIZED = stringPreferencesKey("widgets_serialized")
+    val WIDGET_SCHEMA_VERSION = intPreferencesKey("widget_schema_version")
+    val RECENT_VERSE_IDS = stringPreferencesKey("recent_verse_ids")
     val UNLOCK_COUNT = intPreferencesKey("unlock_count")
     val LAST_DAILY_EPOCH_DAY = longPreferencesKey("last_daily_epoch_day")
+  }
+
+  companion object {
+    private const val CURRENT_WIDGET_SCHEMA = 2
+    private const val MAX_RECENT_VERSES = 24
   }
 
   val settingsFlow: Flow<LockScreenSettings> = context.tevhidDataStore.data.map { prefs ->
@@ -90,6 +97,7 @@ class SettingsDataStore(private val context: Context) {
       prefs[Keys.ZIKIR_PHRASE_INDEX] = next.zikirPhraseIndex
       prefs[Keys.DAILY_NIYET] = next.dailyNiyetText
       prefs[Keys.WIDGETS_SERIALIZED] = encodeWidgets(next.widgets)
+      prefs[Keys.WIDGET_SCHEMA_VERSION] = CURRENT_WIDGET_SCHEMA
       prefs[Keys.UNLOCK_COUNT] = next.unlockCount
       prefs[Keys.LAST_DAILY_EPOCH_DAY] = next.lastDailyVerseEpochDay
     }
@@ -97,13 +105,24 @@ class SettingsDataStore(private val context: Context) {
 
   suspend fun advanceVerseOnLockEvent() {
     val today = System.currentTimeMillis() / 86_400_000L
-    update { current ->
-      when (current.verseChangeMode) {
+    context.tevhidDataStore.edit { prefs ->
+      val current = mapPrefs(prefs)
+      val recentList = (prefs[Keys.RECENT_VERSE_IDS] ?: "")
+        .split(",")
+        .mapNotNull { it.toIntOrNull() }
+        .toMutableList()
+
+      val nextState = when (current.verseChangeMode) {
         VerseChangeMode.EVERY_UNLOCK -> {
           val nextVerse = VerseRepository.pickNextVerse(
             currentId = current.currentVerseId,
             category = current.selectedCategory,
+            recentIds = recentList.toSet(),
           )
+          recentList.add(current.currentVerseId)
+          while (recentList.size > MAX_RECENT_VERSES) {
+            recentList.removeAt(0)
+          }
           current.copy(currentVerseId = nextVerse.id, lastDailyVerseEpochDay = today)
         }
         VerseChangeMode.DAILY -> {
@@ -111,7 +130,9 @@ class SettingsDataStore(private val context: Context) {
             val nextVerse = VerseRepository.pickNextVerse(
               currentId = current.currentVerseId,
               category = current.selectedCategory,
+              recentIds = recentList.toSet(),
             )
+            recentList.add(current.currentVerseId)
             current.copy(currentVerseId = nextVerse.id, lastDailyVerseEpochDay = today)
           } else {
             current
@@ -119,6 +140,10 @@ class SettingsDataStore(private val context: Context) {
         }
         VerseChangeMode.TAP_ONLY -> current
       }
+
+      prefs[Keys.CURRENT_VERSE_ID] = nextState.currentVerseId
+      prefs[Keys.LAST_DAILY_EPOCH_DAY] = nextState.lastDailyVerseEpochDay
+      prefs[Keys.RECENT_VERSE_IDS] = recentList.joinToString(",")
     }
   }
 
@@ -143,12 +168,16 @@ class SettingsDataStore(private val context: Context) {
     val favIds = prefs[Keys.FAVORITE_VERSE_IDS]?.mapNotNull { it.toIntOrNull() }?.toSet()
       ?: setOf(1, 3)
 
-    val widgets = prefs[Keys.WIDGETS_SERIALIZED]?.let { decodeWidgets(it) }
-      ?: LockWidgetConfig.defaults()
+    val schemaVersion = prefs[Keys.WIDGET_SCHEMA_VERSION] ?: 1
+    val widgets = if (schemaVersion < CURRENT_WIDGET_SCHEMA) {
+      LockWidgetConfig.defaults()
+    } else {
+      prefs[Keys.WIDGETS_SERIALIZED]?.let { decodeWidgets(it) } ?: LockWidgetConfig.defaults()
+    }
 
     return LockScreenSettings(
       isLockScreenEnabled = prefs[Keys.LOCK_SCREEN_ENABLED] ?: true,
-      autoUpdateSystemLockWallpaper = prefs[Keys.AUTO_UPDATE_LOCK_WALLPAPER] ?: false,
+      autoUpdateSystemLockWallpaper = prefs[Keys.AUTO_UPDATE_LOCK_WALLPAPER] ?: true,
       themeStyle = theme,
       customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI],
       wallpaperDimAlpha = prefs[Keys.WALLPAPER_DIM_ALPHA] ?: 0.45f,
