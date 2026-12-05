@@ -19,5 +19,6 @@ local.properties
 debug.keystore
 my-upload-key.jks
 *.apk
+!apk/Tevhid-debug.apk
 *.aab
 release-artifacts/
