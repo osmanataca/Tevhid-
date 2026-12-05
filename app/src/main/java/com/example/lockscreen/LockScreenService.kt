@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -37,10 +38,16 @@ class LockScreenService : Service() {
           serviceScope.launch {
             settingsStore.advanceVerseOnLockEvent()
             val updated = settingsStore.currentSettings()
-            if (updated.isLockScreenEnabled) {
-              val verse = VerseRepository.findById(updated.currentVerseId)
-              updateNotification(verse.reference, verse.turkish)
+            val verse = VerseRepository.findById(updated.currentVerseId)
+
+            if (updated.isLockScreenEnabled || updated.autoUpdateSystemLockWallpaper) {
+              updateNotification("Sıradaki Ayet • ${verse.reference}", verse.turkish)
               TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
+            }
+            if (updated.autoUpdateSystemLockWallpaper) {
+              LockWallpaperRenderer.applyToSystemLockScreen(this@LockScreenService, updated)
+            }
+            if (updated.isLockScreenEnabled) {
               launchLockScreenOverlay()
             }
           }
@@ -50,6 +57,17 @@ class LockScreenService : Service() {
             val updated = settingsStore.currentSettings()
             if (updated.isLockScreenEnabled) {
               launchLockScreenOverlay()
+            }
+          }
+        }
+        Intent.ACTION_USER_PRESENT -> {
+          serviceScope.launch {
+            val current = settingsStore.currentSettings()
+            if (current.autoUpdateSystemLockWallpaper) {
+              settingsStore.advanceVerseOnLockEvent()
+              val next = settingsStore.currentSettings()
+              LockWallpaperRenderer.applyToSystemLockScreen(this@LockScreenService, next)
+              TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
             }
           }
         }
@@ -65,6 +83,7 @@ class LockScreenService : Service() {
     val filter = IntentFilter().apply {
       addAction(Intent.ACTION_SCREEN_OFF)
       addAction(Intent.ACTION_SCREEN_ON)
+      addAction(Intent.ACTION_USER_PRESENT)
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       registerReceiver(screenStateReceiver, filter, RECEIVER_NOT_EXPORTED)
@@ -98,7 +117,7 @@ class LockScreenService : Service() {
 
     serviceScope.launch {
       val settings = settingsStore.currentSettings()
-      if (!settings.isLockScreenEnabled) {
+      if (!settings.isLockScreenEnabled && !settings.autoUpdateSystemLockWallpaper) {
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
       } else {
@@ -128,8 +147,11 @@ class LockScreenService : Service() {
       )
     }
 
-    // Direct start for lock-screen state, paired with full-screen notification fallback for Android 12+
-    runCatching { startActivity(lockIntent) }
+    if (Settings.canDrawOverlays(this)) {
+      runCatching { startActivity(lockIntent) }
+    } else {
+      runCatching { startActivity(lockIntent) }
+    }
 
     val fullScreenPending = PendingIntent.getActivity(
       this,

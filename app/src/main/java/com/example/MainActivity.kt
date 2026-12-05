@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,10 +71,10 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
 
-    // Ensure foreground lock screen service is running if user enabled it
+    // Ensure foreground lock screen service is running if user enabled either lock screen mode
     lifecycleScope.launch {
       val settings = SettingsDataStore(this@MainActivity).currentSettings()
-      if (settings.isLockScreenEnabled) {
+      if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper) {
         LockScreenService.start(this@MainActivity)
       }
     }
@@ -139,8 +139,8 @@ private fun TevhidAppShell(
     NavDestinationItem(
       route = TevhidRoutes.VERSES,
       label = "Ayetler",
-      selectedIcon = Icons.Filled.MenuBook,
-      unselectedIcon = Icons.Outlined.MenuBook,
+      selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
+      unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
       testTag = "nav_verses",
     ),
   )

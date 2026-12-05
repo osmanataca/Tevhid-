@@ -1,11 +1,16 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,26 +35,34 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,18 +71,55 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.lockscreen.LockScreenActivity
 import com.example.model.LockScreenSettings
 import com.example.ui.TevhidViewModel
 import com.example.ui.components.TevhidLockScreenSurface
 import com.example.widget.TevhidAppWidgetProvider
+
+private data class SystemLockReadiness(
+  val canDrawOverlays: Boolean,
+  val canUseFullScreenIntent: Boolean,
+  val hasNotificationPermission: Boolean,
+  val ignoringBatteryOptimization: Boolean,
+)
+
+private fun readSystemReadiness(context: Context): SystemLockReadiness {
+  val canOverlay = Settings.canDrawOverlays(context)
+  val canFullScreen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+    context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+  } else {
+    true
+  }
+  val hasNotification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    ContextCompat.checkSelfPermission(
+      context,
+      Manifest.permission.POST_NOTIFICATIONS,
+    ) == PackageManager.PERMISSION_GRANTED
+  } else {
+    true
+  }
+  val pm = context.getSystemService(PowerManager::class.java)
+  val batteryIgnored = pm.isIgnoringBatteryOptimizations(context.packageName)
+
+  return SystemLockReadiness(
+    canDrawOverlays = canOverlay,
+    canUseFullScreenIntent = canFullScreen,
+    hasNotificationPermission = hasNotification,
+    ignoringBatteryOptimization = batteryIgnored,
+  )
+}
 
 @Composable
 fun DashboardScreen(
@@ -79,24 +129,24 @@ fun DashboardScreen(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
 
-  var hasNotificationPermission by remember {
-    mutableStateOf(
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ContextCompat.checkSelfPermission(
-          context,
-          Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-      } else {
-        true
+  var readiness by remember { mutableStateOf(readSystemReadiness(context)) }
+
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) {
+        readiness = readSystemReadiness(context)
       }
-    )
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
   val notificationLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.RequestPermission(),
-  ) { granted ->
-    hasNotificationPermission = granted
+  ) {
+    readiness = readSystemReadiness(context)
   }
 
   val launchLockPreview = {
@@ -261,55 +311,184 @@ fun DashboardScreen(
       }
     }
 
-    // Notification Permission Card (Android 13+)
-    if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      item {
-        Card(
-          modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 640.dp),
-          shape = RoundedCornerShape(20.dp),
-          colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-          ),
-        ) {
+    // Real Android System Lock Screen & Settings Integration Card
+    item {
+      Card(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 640.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+      ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+          Text(
+            text = "Gerçek Android Kilit Ekranı Kurulumu",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+          )
+          Text(
+            text = "Telefonunun kendi kilit ekranı ayarlarıyla tam uyum için gerekli izinler:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(modifier = Modifier.height(12.dp))
+
+          // 1. Overlay Permission (required on Android 10+ for reliable lock screen launch)
+          SystemSettingRow(
+            icon = Icons.Outlined.Layers,
+            title = "Kilit Ekranı Üzerinde Göster",
+            subtitle = "Ekran kapandığında Tevhid kilit ekranını otomatik açar",
+            isReady = readiness.canDrawOverlays,
+            actionLabel = "Ayarlarda Aç",
+            testTag = "btn_overlay_permission",
+            onAction = {
+              val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}"),
+              )
+              runCatching { context.startActivity(intent) }.onFailure {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+              }
+            },
+          )
+
+          // 2. Full-screen intent permission (Android 14+)
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            SystemSettingRow(
+              icon = Icons.Outlined.OpenInFull,
+              title = "Tam Ekran Kilit Bildirimi",
+              subtitle = "Android 14+ cihazlarda kilitliyken tam ekran açılış izni",
+              isReady = readiness.canUseFullScreenIntent,
+              actionLabel = "Ayarları Aç",
+              testTag = "btn_fullscreen_permission",
+              onAction = {
+                val intent = Intent(
+                  Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                  Uri.parse("package:${context.packageName}"),
+                )
+                runCatching { context.startActivity(intent) }
+              },
+            )
+          }
+
+          // 3. Notifications (Android 13+)
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            SystemSettingRow(
+              icon = Icons.Outlined.NotificationsActive,
+              title = "Arka Plan Servis Bildirimi",
+              subtitle = "Kilit dinleme servisinin kesintisiz çalışması için gereklidir",
+              isReady = readiness.hasNotificationPermission,
+              actionLabel = "İzin Ver",
+              testTag = "grant_notification_btn",
+              onAction = {
+                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+              },
+            )
+          }
+
+          // 4. Battery Optimization
+          HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+          SystemSettingRow(
+            icon = Icons.Outlined.BatteryChargingFull,
+            title = "Pil Kısıtlamasından Muaf Tut",
+            subtitle = "Sistemin uyku modunda kilit servisini kapatmasını önler",
+            isReady = readiness.ignoringBatteryOptimization,
+            actionLabel = "Pil Ayarları",
+            testTag = "btn_battery_settings",
+            onAction = {
+              runCatching {
+                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+              }
+            },
+          )
+
+          HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+          // 5. Native Android System Lock Wallpaper integration (WallpaperManager.FLAG_LOCK)
           Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
           ) {
             Row(
               modifier = Modifier.weight(1f),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Icon(
-                imageVector = Icons.Outlined.NotificationsActive,
+                imageVector = Icons.Outlined.Wallpaper,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
               )
-              Spacer(modifier = Modifier.width(12.dp))
+              Spacer(modifier = Modifier.width(10.dp))
               Column {
                 Text(
-                  text = "Arka Plan Kilit Servisi İzni",
+                  text = "Sistem Kilit Duvar Kağıdını Yenile",
                   style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                  text = "Telefon kilitlendiğinde yeni ayeti gösterebilmek için bildirim izni verin.",
+                  text = "Her kilit açılışında telefonun kendi kilit duvar kağıdına yeni ayeti yazar",
                   style = MaterialTheme.typography.bodyMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
             }
             Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+              checked = settings.autoUpdateSystemLockWallpaper,
+              onCheckedChange = { enabled ->
+                viewModel.setAutoUpdateSystemLockWallpaper(enabled)
+              },
+              modifier = Modifier.testTag("switch_system_lock_wallpaper"),
+            )
+          }
+
+          Spacer(modifier = Modifier.height(10.dp))
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
             FilledTonalButton(
               onClick = {
-                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                viewModel.applyNowToSystemLockWallpaper { success ->
+                  Toast.makeText(
+                    context,
+                    if (success) {
+                      "Ayet telefonun sistem kilit ekranı duvar kağıdına uygulandı."
+                    } else {
+                      "Duvar kağıdı güncellenemedi."
+                    },
+                    Toast.LENGTH_SHORT,
+                  ).show()
+                }
               },
-              modifier = Modifier.testTag("grant_notification_btn"),
+              modifier = Modifier
+                .weight(1f)
+                .testTag("btn_apply_system_wallpaper"),
+              shape = RoundedCornerShape(12.dp),
             ) {
-              Text("İzin Ver")
+              Text("Kilit Duvar Kağıdına Uygula")
+            }
+
+            OutlinedButton(
+              onClick = {
+                runCatching {
+                  context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                }
+              },
+              shape = RoundedCornerShape(12.dp),
+              modifier = Modifier.testTag("btn_system_security_settings"),
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.Security,
+                contentDescription = "Telefon Kilit Ayarları",
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Kilit Ayarı")
             }
           }
         }
@@ -369,7 +548,7 @@ fun DashboardScreen(
           ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(
-                imageVector = Icons.Outlined.AddToHomeScreen,
+                imageVector = Icons.AutoMirrored.Outlined.AddToHomeScreen,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp),
@@ -416,27 +595,24 @@ fun DashboardScreen(
             )
           }
 
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(
-              onClick = { viewModel.nextVerse() },
-              shape = RoundedCornerShape(12.dp),
-              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-              modifier = Modifier.testTag("preview_next_verse_btn"),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.Refresh,
-                contentDescription = "Yeni ayet önizle",
-                modifier = Modifier.size(16.dp),
-              )
-              Spacer(modifier = Modifier.width(4.dp))
-              Text("Yeni Ayet", style = MaterialTheme.typography.labelLarge)
-            }
+          OutlinedButton(
+            onClick = { viewModel.nextVerse() },
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.testTag("preview_next_verse_btn"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Refresh,
+              contentDescription = "Yeni ayet önizle",
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text("Yeni Ayet", style = MaterialTheme.typography.labelLarge)
           }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Phone Bezel Preview Container
         Box(
           modifier = Modifier
             .fillMaxWidth()
@@ -496,6 +672,72 @@ fun DashboardScreen(
             Text("Düzenle")
           }
         }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SystemSettingRow(
+  icon: ImageVector,
+  title: String,
+  subtitle: String,
+  isReady: Boolean,
+  actionLabel: String,
+  testTag: String,
+  onAction: () -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Row(
+      modifier = Modifier.weight(1f),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+      )
+      Spacer(modifier = Modifier.width(10.dp))
+      Column {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.bodyLarge,
+          fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+    Spacer(modifier = Modifier.width(8.dp))
+    if (isReady) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+          imageVector = Icons.Filled.CheckCircle,
+          contentDescription = "Etkin",
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+          text = "Hazır",
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.primary,
+        )
+      }
+    } else {
+      TextButton(
+        onClick = onAction,
+        modifier = Modifier.testTag(testTag),
+      ) {
+        Text(actionLabel)
       }
     }
   }

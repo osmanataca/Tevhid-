@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.SettingsDataStore
 import com.example.data.VerseRepository
 import com.example.lockscreen.LockScreenService
+import com.example.lockscreen.LockWallpaperRenderer
 import com.example.model.ClockFontStyle
 import com.example.model.LockScreenSettings
 import com.example.model.LockThemeStyle
@@ -37,12 +38,36 @@ class TevhidViewModel(application: Application) : AndroidViewModel(application) 
   fun setLockScreenEnabled(enabled: Boolean) {
     viewModelScope.launch {
       store.update { it.copy(isLockScreenEnabled = enabled) }
-      val ctx = getApplication<Application>()
+      val current = store.currentSettings()
+      syncServiceState(current)
+    }
+  }
+
+  fun setAutoUpdateSystemLockWallpaper(enabled: Boolean) {
+    viewModelScope.launch {
+      store.update { it.copy(autoUpdateSystemLockWallpaper = enabled) }
+      val current = store.currentSettings()
       if (enabled) {
-        LockScreenService.start(ctx)
-      } else {
-        LockScreenService.stop(ctx)
+        LockWallpaperRenderer.applyToSystemLockScreen(getApplication(), current)
       }
+      syncServiceState(current)
+    }
+  }
+
+  fun applyNowToSystemLockWallpaper(onResult: (Boolean) -> Unit) {
+    viewModelScope.launch {
+      val current = store.currentSettings()
+      val result = LockWallpaperRenderer.applyToSystemLockScreen(getApplication(), current)
+      onResult(result.isSuccess)
+    }
+  }
+
+  private fun syncServiceState(current: LockScreenSettings) {
+    val ctx = getApplication<Application>()
+    if (current.isLockScreenEnabled || current.autoUpdateSystemLockWallpaper) {
+      LockScreenService.start(ctx)
+    } else {
+      LockScreenService.stop(ctx)
     }
   }
 

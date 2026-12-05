@@ -29,6 +29,7 @@ class SettingsDataStore(private val context: Context) {
 
   private object Keys {
     val LOCK_SCREEN_ENABLED = booleanPreferencesKey("lock_screen_enabled")
+    val AUTO_UPDATE_LOCK_WALLPAPER = booleanPreferencesKey("auto_update_lock_wallpaper")
     val THEME_STYLE = stringPreferencesKey("theme_style")
     val CUSTOM_WALLPAPER_URI = stringPreferencesKey("custom_wallpaper_uri")
     val WALLPAPER_DIM_ALPHA = floatPreferencesKey("wallpaper_dim_alpha")
@@ -62,6 +63,7 @@ class SettingsDataStore(private val context: Context) {
       val current = mapPrefs(prefs)
       val next = transform(current)
       prefs[Keys.LOCK_SCREEN_ENABLED] = next.isLockScreenEnabled
+      prefs[Keys.AUTO_UPDATE_LOCK_WALLPAPER] = next.autoUpdateSystemLockWallpaper
       prefs[Keys.THEME_STYLE] = next.themeStyle.name
       if (next.customWallpaperUri != null) {
         prefs[Keys.CUSTOM_WALLPAPER_URI] = next.customWallpaperUri
@@ -146,6 +148,7 @@ class SettingsDataStore(private val context: Context) {
 
     return LockScreenSettings(
       isLockScreenEnabled = prefs[Keys.LOCK_SCREEN_ENABLED] ?: true,
+      autoUpdateSystemLockWallpaper = prefs[Keys.AUTO_UPDATE_LOCK_WALLPAPER] ?: false,
       themeStyle = theme,
       customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI],
       wallpaperDimAlpha = prefs[Keys.WALLPAPER_DIM_ALPHA] ?: 0.45f,
