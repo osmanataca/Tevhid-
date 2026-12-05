@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Rub al-Hizb 8-pointed star (2 overlapping squares inside 66dp safe zone) -->
+    <path
+        android:fillColor="#D9B45B"
+        android:pathData="M34,34 L74,34 L74,74 L34,74 Z" />
+    <path
+        android:fillColor="#E9CC7D"
+        android:pathData="M54,25.7 L82.3,54 L54,82.3 L25.7,54 Z" />
+    <!-- Inner deep emerald medallion -->
+    <path
+        android:fillColor="#092019"
+        android:pathData="M54,37 A17,17 0 1,0 54,71 A17,17 0 1,0 54,37 Z" />
+    <!-- Crescent moon -->
+    <path
+        android:fillColor="#F7E3A3"
+        android:pathData="M57,43.5 A10.5,10.5 0 1,0 57,64.5 A8.5,8.5 0 1,1 57,43.5 Z" />
+    <!-- Four-point star beside crescent -->
+    <path
+        android:fillColor="#F7E3A3"
+        android:pathData="M61,48.5 L62.2,52.3 L66,53.5 L62.2,54.7 L61,58.5 L59.8,54.7 L56,53.5 L59.8,52.3 Z" />
+</vector>

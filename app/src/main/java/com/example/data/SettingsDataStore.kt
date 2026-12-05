@@ -1,0 +1,194 @@
+package com.example.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.ClockFontStyle
+import com.example.model.LockScreenSettings
+import com.example.model.LockThemeStyle
+import com.example.model.LockWidgetConfig
+import com.example.model.LockWidgetType
+import com.example.model.TurkishCity
+import com.example.model.VerseCategory
+import com.example.model.VerseChangeMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.tevhidDataStore: DataStore<Preferences> by preferencesDataStore(name = "tevhid_prefs")
+
+class SettingsDataStore(private val context: Context) {
+
+  private object Keys {
+    val LOCK_SCREEN_ENABLED = booleanPreferencesKey("lock_screen_enabled")
+    val THEME_STYLE = stringPreferencesKey("theme_style")
+    val CUSTOM_WALLPAPER_URI = stringPreferencesKey("custom_wallpaper_uri")
+    val WALLPAPER_DIM_ALPHA = floatPreferencesKey("wallpaper_dim_alpha")
+    val CLOCK_FONT_STYLE = stringPreferencesKey("clock_font_style")
+    val CLOCK_SIZE_SCALE = floatPreferencesKey("clock_size_scale")
+    val SHOW_ARABIC = booleanPreferencesKey("show_arabic")
+    val SHOW_TURKISH = booleanPreferencesKey("show_turkish")
+    val SHOW_SURAH_BADGE = booleanPreferencesKey("show_surah_badge")
+    val VERSE_CHANGE_MODE = stringPreferencesKey("verse_change_mode")
+    val SELECTED_CATEGORY = stringPreferencesKey("selected_category")
+    val SELECTED_CITY_ID = stringPreferencesKey("selected_city_id")
+    val CURRENT_VERSE_ID = intPreferencesKey("current_verse_id")
+    val FAVORITE_VERSE_IDS = stringSetPreferencesKey("favorite_verse_ids")
+    val ZIKIR_COUNT = intPreferencesKey("zikir_count")
+    val ZIKIR_TARGET = intPreferencesKey("zikir_target")
+    val ZIKIR_PHRASE_INDEX = intPreferencesKey("zikir_phrase_index")
+    val DAILY_NIYET = stringPreferencesKey("daily_niyet")
+    val WIDGETS_SERIALIZED = stringPreferencesKey("widgets_serialized")
+    val UNLOCK_COUNT = intPreferencesKey("unlock_count")
+    val LAST_DAILY_EPOCH_DAY = longPreferencesKey("last_daily_epoch_day")
+  }
+
+  val settingsFlow: Flow<LockScreenSettings> = context.tevhidDataStore.data.map { prefs ->
+    mapPrefs(prefs)
+  }
+
+  suspend fun currentSettings(): LockScreenSettings = settingsFlow.first()
+
+  suspend fun update(transform: (LockScreenSettings) -> LockScreenSettings) {
+    context.tevhidDataStore.edit { prefs ->
+      val current = mapPrefs(prefs)
+      val next = transform(current)
+      prefs[Keys.LOCK_SCREEN_ENABLED] = next.isLockScreenEnabled
+      prefs[Keys.THEME_STYLE] = next.themeStyle.name
+      if (next.customWallpaperUri != null) {
+        prefs[Keys.CUSTOM_WALLPAPER_URI] = next.customWallpaperUri
+      } else {
+        prefs.remove(Keys.CUSTOM_WALLPAPER_URI)
+      }
+      prefs[Keys.WALLPAPER_DIM_ALPHA] = next.wallpaperDimAlpha
+      prefs[Keys.CLOCK_FONT_STYLE] = next.clockFontStyle.name
+      prefs[Keys.CLOCK_SIZE_SCALE] = next.clockSizeScale
+      prefs[Keys.SHOW_ARABIC] = next.showArabicText
+      prefs[Keys.SHOW_TURKISH] = next.showTurkishMeal
+      prefs[Keys.SHOW_SURAH_BADGE] = next.showSurahBadge
+      prefs[Keys.VERSE_CHANGE_MODE] = next.verseChangeMode.name
+      if (next.selectedCategory != null) {
+        prefs[Keys.SELECTED_CATEGORY] = next.selectedCategory.name
+      } else {
+        prefs.remove(Keys.SELECTED_CATEGORY)
+      }
+      prefs[Keys.SELECTED_CITY_ID] = next.selectedCity.id
+      prefs[Keys.CURRENT_VERSE_ID] = next.currentVerseId
+      prefs[Keys.FAVORITE_VERSE_IDS] = next.favoriteVerseIds.map { it.toString() }.toSet()
+      prefs[Keys.ZIKIR_COUNT] = next.zikirCount
+      prefs[Keys.ZIKIR_TARGET] = next.zikirTarget
+      prefs[Keys.ZIKIR_PHRASE_INDEX] = next.zikirPhraseIndex
+      prefs[Keys.DAILY_NIYET] = next.dailyNiyetText
+      prefs[Keys.WIDGETS_SERIALIZED] = encodeWidgets(next.widgets)
+      prefs[Keys.UNLOCK_COUNT] = next.unlockCount
+      prefs[Keys.LAST_DAILY_EPOCH_DAY] = next.lastDailyVerseEpochDay
+    }
+  }
+
+  suspend fun advanceVerseOnLockEvent() {
+    val today = System.currentTimeMillis() / 86_400_000L
+    update { current ->
+      when (current.verseChangeMode) {
+        VerseChangeMode.EVERY_UNLOCK -> {
+          val nextVerse = VerseRepository.pickNextVerse(
+            currentId = current.currentVerseId,
+            category = current.selectedCategory,
+          )
+          current.copy(currentVerseId = nextVerse.id, lastDailyVerseEpochDay = today)
+        }
+        VerseChangeMode.DAILY -> {
+          if (current.lastDailyVerseEpochDay != today) {
+            val nextVerse = VerseRepository.pickNextVerse(
+              currentId = current.currentVerseId,
+              category = current.selectedCategory,
+            )
+            current.copy(currentVerseId = nextVerse.id, lastDailyVerseEpochDay = today)
+          } else {
+            current
+          }
+        }
+        VerseChangeMode.TAP_ONLY -> current
+      }
+    }
+  }
+
+  private fun mapPrefs(prefs: Preferences): LockScreenSettings {
+    val theme = prefs[Keys.THEME_STYLE]?.let { name ->
+      LockThemeStyle.entries.firstOrNull { it.name == name }
+    } ?: LockThemeStyle.MEDINA_EMERALD
+
+    val clockFont = prefs[Keys.CLOCK_FONT_STYLE]?.let { name ->
+      ClockFontStyle.entries.firstOrNull { it.name == name }
+    } ?: ClockFontStyle.EDITORIAL_SERIF
+
+    val changeMode = prefs[Keys.VERSE_CHANGE_MODE]?.let { name ->
+      VerseChangeMode.entries.firstOrNull { it.name == name }
+    } ?: VerseChangeMode.EVERY_UNLOCK
+
+    val category = prefs[Keys.SELECTED_CATEGORY]?.let { name ->
+      VerseCategory.entries.firstOrNull { it.name == name }
+    }
+
+    val city = TurkishCity.fromId(prefs[Keys.SELECTED_CITY_ID])
+    val favIds = prefs[Keys.FAVORITE_VERSE_IDS]?.mapNotNull { it.toIntOrNull() }?.toSet()
+      ?: setOf(1, 3)
+
+    val widgets = prefs[Keys.WIDGETS_SERIALIZED]?.let { decodeWidgets(it) }
+      ?: LockWidgetConfig.defaults()
+
+    return LockScreenSettings(
+      isLockScreenEnabled = prefs[Keys.LOCK_SCREEN_ENABLED] ?: true,
+      themeStyle = theme,
+      customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI],
+      wallpaperDimAlpha = prefs[Keys.WALLPAPER_DIM_ALPHA] ?: 0.45f,
+      clockFontStyle = clockFont,
+      clockSizeScale = prefs[Keys.CLOCK_SIZE_SCALE] ?: 1.0f,
+      showArabicText = prefs[Keys.SHOW_ARABIC] ?: true,
+      showTurkishMeal = prefs[Keys.SHOW_TURKISH] ?: true,
+      showSurahBadge = prefs[Keys.SHOW_SURAH_BADGE] ?: true,
+      verseChangeMode = changeMode,
+      selectedCategory = category,
+      selectedCity = city,
+      currentVerseId = prefs[Keys.CURRENT_VERSE_ID] ?: 1,
+      favoriteVerseIds = favIds,
+      zikirCount = prefs[Keys.ZIKIR_COUNT] ?: 0,
+      zikirTarget = prefs[Keys.ZIKIR_TARGET] ?: 33,
+      zikirPhraseIndex = prefs[Keys.ZIKIR_PHRASE_INDEX] ?: 0,
+      dailyNiyetText = prefs[Keys.DAILY_NIYET]
+        ?: "Bugün kalbimi şükür ve tefekkürle diri tutmaya niyet ediyorum.",
+      widgets = widgets,
+      unlockCount = prefs[Keys.UNLOCK_COUNT] ?: 0,
+      lastDailyVerseEpochDay = prefs[Keys.LAST_DAILY_EPOCH_DAY] ?: 0L,
+    )
+  }
+
+  private fun encodeWidgets(widgets: List<LockWidgetConfig>): String {
+    return widgets.sortedBy { it.order }.joinToString(";") { w ->
+      "${w.type.name},${w.enabled},${w.compact},${w.order}"
+    }
+  }
+
+  private fun decodeWidgets(raw: String): List<LockWidgetConfig> {
+    val parsed = raw.split(";").mapNotNull { token ->
+      val parts = token.split(",")
+      if (parts.size < 4) return@mapNotNull null
+      val type = LockWidgetType.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
+      val enabled = parts[1].toBooleanStrictOrNull() ?: true
+      val compact = parts[2].toBooleanStrictOrNull() ?: type.defaultCompact
+      val order = parts[3].toIntOrNull() ?: 0
+      LockWidgetConfig(type, enabled, compact, order)
+    }
+    if (parsed.isEmpty()) return LockWidgetConfig.defaults()
+    val existingTypes = parsed.map { it.type }.toSet()
+    val missing = LockWidgetConfig.defaults().filter { it.type !in existingTypes }
+    return (parsed + missing).sortedBy { it.order }.mapIndexed { idx, w -> w.copy(order = idx) }
+  }
+}

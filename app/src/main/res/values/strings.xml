@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Tevhid</string>
+    <string name="tagline">Her kilit açılışında yeni bir ayet</string>
+    <string name="unlocked_status_message">Telefonun açık. Bir sonraki kilit ekranında yeni bir ayet seni bekliyor.</string>
+    <string name="swipe_to_unlock">Kilidi açmak için yukarı kaydır</string>
+    <string name="lock_service_channel_name">Tevhid Kilit Ekranı</string>
+    <string name="lock_service_channel_desc">Telefon kilitlendiğinde her açılışta yeni bir ayet gösterir.</string>
+    <string name="lock_service_notification_title">Tevhid Kilit Ekranı Aktif</string>
+    <string name="lock_service_notification_text">Bir sonraki kilit ekranında yeni bir ayet hazır.</string>
+    <string name="app_widget_description">Ana ekranda günün ayetini ve vaktini gösteren özelleştirilebilir Tevhid widget\'ı.</string>
+    <string name="app_widget_label">Tevhid Ayet Widget\'ı</string>
+</resources>

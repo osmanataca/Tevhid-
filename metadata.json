@@ -1,0 +1,6 @@
+{
+  "name": "Tevhid",
+  "description": "Her kilit açılışında yeni bir ayet sunan, özelleştirilebilir widget'lara sahip Android kilit ekranı uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
