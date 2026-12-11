@@ -86,6 +86,10 @@ class TevhidViewModel(application: Application) : AndroidViewModel(application) 
           customWallpaperUri = finalUri,
         )
       }
+      val updated = store.currentSettings()
+      if (updated.autoUpdateSystemLockWallpaper) {
+        LockWallpaperRenderer.applyToSystemLockScreen(ctx, updated)
+      }
     }
   }
 
@@ -216,6 +220,10 @@ class TevhidViewModel(application: Application) : AndroidViewModel(application) 
   private fun updateAndSyncWidget(transform: (LockScreenSettings) -> LockScreenSettings) {
     viewModelScope.launch {
       store.update(transform)
+      val updated = store.currentSettings()
+      if (updated.autoUpdateSystemLockWallpaper) {
+        LockWallpaperRenderer.applyToSystemLockScreen(getApplication(), updated)
+      }
       TevhidAppWidgetProvider.requestUpdate(getApplication())
     }
   }

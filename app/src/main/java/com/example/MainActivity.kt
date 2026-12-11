@@ -44,6 +44,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.SettingsDataStore
 import com.example.lockscreen.LockScreenService
+import com.example.lockscreen.LockWallpaperRenderer
 import com.example.ui.TevhidViewModel
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.VerseLibraryScreen
@@ -71,11 +72,14 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
 
-    // Ensure foreground lock screen service is running if user enabled either lock screen mode
+    // Ensure foreground lock screen service is running and apply initial lock wallpaper if enabled
     lifecycleScope.launch {
       val settings = SettingsDataStore(this@MainActivity).currentSettings()
       if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper) {
         LockScreenService.start(this@MainActivity)
+      }
+      if (settings.autoUpdateSystemLockWallpaper) {
+        LockWallpaperRenderer.applyToSystemLockScreen(this@MainActivity, settings)
       }
     }
 

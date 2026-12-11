@@ -55,7 +55,7 @@ class SettingsDataStore(private val context: Context) {
   }
 
   companion object {
-    private const val CURRENT_WIDGET_SCHEMA = 2
+    private const val CURRENT_WIDGET_SCHEMA = 3
     private const val MAX_RECENT_VERSES = 24
   }
 
@@ -174,10 +174,20 @@ class SettingsDataStore(private val context: Context) {
     } else {
       prefs[Keys.WIDGETS_SERIALIZED]?.let { decodeWidgets(it) } ?: LockWidgetConfig.defaults()
     }
+    val resolvedLockOverlay = if (schemaVersion < CURRENT_WIDGET_SCHEMA) {
+      false
+    } else {
+      prefs[Keys.LOCK_SCREEN_ENABLED] ?: false
+    }
+    val resolvedAutoWallpaper = if (schemaVersion < CURRENT_WIDGET_SCHEMA) {
+      true
+    } else {
+      prefs[Keys.AUTO_UPDATE_LOCK_WALLPAPER] ?: true
+    }
 
     return LockScreenSettings(
-      isLockScreenEnabled = prefs[Keys.LOCK_SCREEN_ENABLED] ?: true,
-      autoUpdateSystemLockWallpaper = prefs[Keys.AUTO_UPDATE_LOCK_WALLPAPER] ?: true,
+      isLockScreenEnabled = resolvedLockOverlay,
+      autoUpdateSystemLockWallpaper = resolvedAutoWallpaper,
       themeStyle = theme,
       customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI],
       wallpaperDimAlpha = prefs[Keys.WALLPAPER_DIM_ALPHA] ?: 0.45f,

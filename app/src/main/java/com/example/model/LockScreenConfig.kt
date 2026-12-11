@@ -83,7 +83,7 @@ data class TurkishCity(
 }
 
 data class LockScreenSettings(
-  val isLockScreenEnabled: Boolean = true,
+  val isLockScreenEnabled: Boolean = false,
   val autoUpdateSystemLockWallpaper: Boolean = true,
   val themeStyle: LockThemeStyle = LockThemeStyle.MEDINA_EMERALD,
   val customWallpaperUri: String? = null,

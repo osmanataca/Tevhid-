@@ -24,8 +24,10 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun defaultLockScreen_showsOnlyAyetWidgetBelowClock() {
+  fun defaultLockScreen_usesNativeSystemLockWallpaperAndAyetOnly() {
     val defaults = LockScreenSettings()
+    assertFalse(defaults.isLockScreenEnabled)
+    assertTrue(defaults.autoUpdateSystemLockWallpaper)
     val enabled = defaults.widgets.filter { it.enabled }
     assertEquals(1, enabled.size)
     assertEquals(LockWidgetType.AYET_CARD, enabled.first().type)

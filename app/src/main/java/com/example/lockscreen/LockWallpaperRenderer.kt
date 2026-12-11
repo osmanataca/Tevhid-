@@ -195,8 +195,8 @@ object LockWallpaperRenderer {
     if (turkishLayout != null) contentHeight += turkishLayout.height + width * 0.02f
     if (footerParts.isNotEmpty()) contentHeight += metaPaint.textSize * 2.2f
 
-    // Position Ayet card directly beneath the phone's system lock screen clock
-    val cardTop = (height * 0.30f).coerceAtMost(height - contentHeight - height * 0.14f)
+    // Position Ayet card directly beneath the phone's system clock & notification icons
+    val cardTop = (height * 0.335f).coerceAtMost(height - contentHeight - height * 0.14f)
     val cardBottom = cardTop + contentHeight
     val cornerRadius = width * 0.045f
 
