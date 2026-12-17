@@ -5,6 +5,7 @@ enum class LockThemeStyle(
   val subtitleTr: String,
   val isLightSurface: Boolean,
 ) {
+  MOSQUE_TWILIGHT("Sultanahmet Akşamı", "Akşam göğü & cami silüeti", false),
   MEDINA_EMERALD("Medine Zümrütü", "Derin yeşil & altın varak", false),
   KAABA_OBSIDIAN("Gece Siyahı", "Kâbe örtüsü & sıcak kehribar", false),
   FAJR_DAWN("Fecir Vakti", "Sabah mavisi & gümüş parıltı", false),
@@ -13,16 +14,16 @@ enum class LockThemeStyle(
 }
 
 enum class ClockFontStyle(val titleTr: String) {
+  MODERN_SANS("Modern Kalın"),
   EDITORIAL_SERIF("Klasik Serif"),
-  MODERN_SANS("Modern İnce"),
   TABULAR_MONO("Dijital Mono"),
   CALLIGRAPHIC_AMIRI("Hat Estetiği"),
 }
 
 enum class VerseChangeMode(val titleTr: String, val subtitleTr: String) {
-  EVERY_UNLOCK("Her Kilit Açılışında", "Telefon her uyandığında yeni bir ayet"),
+  EVERY_UNLOCK("Her Ekran Kapanışında", "Ekran her kapandığında yeni bir ayet"),
   DAILY("Günde Bir Kez", "Tüm gün aynı ayet üzerinde tefekkür"),
-  TAP_ONLY("Dokununca Değiştir", "Yalnızca ayet kartına dokununca değişir"),
+  TAP_ONLY("Dokununca Değiştir", "Yalnızca ayet alanına dokununca değişir"),
 }
 
 enum class LockWidgetType(
@@ -30,8 +31,8 @@ enum class LockWidgetType(
   val descriptionTr: String,
   val defaultCompact: Boolean,
 ) {
-  AYET_CARD("Ayet Kartı", "Arapça metin, Türkçe meal ve sure bilgisi", false),
-  PRAYER_TIMES("Namaz Vakti", "Sıradaki vakte kalan süre ve vakit çizelgesi", false),
+  AYET_CARD("Ayet Alanı", "Sure numarası, meal ve isteğe bağlı Arapça metin", false),
+  PRAYER_TIMES("Namaz Vakti", "Saatin altında ayetin yanında sıradaki iki vakit", true),
   ZIKIRMATIK("Hızlı Zikirmatik", "Kilit ekranından dokunarak tesbihat sayacı", true),
   HIJRI_DATE("Hicri & Miladi Tarih", "Günün hicri takvim ve miladi tarih bilgisi", true),
   ESMA_UL_HUSNA("Esma-ül Hüsna", "Allah'ın güzel isimlerinden biri ve anlamı", true),
@@ -47,8 +48,8 @@ data class LockWidgetConfig(
   companion object {
     fun defaults(): List<LockWidgetConfig> = listOf(
       LockWidgetConfig(LockWidgetType.AYET_CARD, enabled = true, compact = false, order = 0),
-      LockWidgetConfig(LockWidgetType.HIJRI_DATE, enabled = false, compact = true, order = 1),
-      LockWidgetConfig(LockWidgetType.PRAYER_TIMES, enabled = false, compact = false, order = 2),
+      LockWidgetConfig(LockWidgetType.PRAYER_TIMES, enabled = true, compact = true, order = 1),
+      LockWidgetConfig(LockWidgetType.HIJRI_DATE, enabled = false, compact = true, order = 2),
       LockWidgetConfig(LockWidgetType.ZIKIRMATIK, enabled = false, compact = true, order = 3),
       LockWidgetConfig(LockWidgetType.ESMA_UL_HUSNA, enabled = false, compact = true, order = 4),
       LockWidgetConfig(LockWidgetType.DAILY_NIYET, enabled = false, compact = false, order = 5),
@@ -85,12 +86,12 @@ data class TurkishCity(
 data class LockScreenSettings(
   val isLockScreenEnabled: Boolean = false,
   val autoUpdateSystemLockWallpaper: Boolean = true,
-  val themeStyle: LockThemeStyle = LockThemeStyle.MEDINA_EMERALD,
+  val themeStyle: LockThemeStyle = LockThemeStyle.MOSQUE_TWILIGHT,
   val customWallpaperUri: String? = null,
-  val wallpaperDimAlpha: Float = 0.45f,
-  val clockFontStyle: ClockFontStyle = ClockFontStyle.EDITORIAL_SERIF,
+  val wallpaperDimAlpha: Float = 0.35f,
+  val clockFontStyle: ClockFontStyle = ClockFontStyle.MODERN_SANS,
   val clockSizeScale: Float = 1.0f,
-  val showArabicText: Boolean = true,
+  val showArabicText: Boolean = false,
   val showTurkishMeal: Boolean = true,
   val showSurahBadge: Boolean = true,
   val verseChangeMode: VerseChangeMode = VerseChangeMode.EVERY_UNLOCK,

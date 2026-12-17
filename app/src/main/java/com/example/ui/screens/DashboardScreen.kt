@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Widgets
@@ -149,11 +151,11 @@ fun DashboardScreen(
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    // Primary Native System Lock Screen Card (Style #1)
+    // Top Status & Auto-Rotate Switch + Live Lock Screen Hero Preview
     item {
       Card(
         modifier = Modifier
@@ -168,7 +170,10 @@ fun DashboardScreen(
           MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
         ),
       ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(
+          modifier = Modifier.padding(18.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -177,7 +182,7 @@ fun DashboardScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
               Box(
                 modifier = Modifier
-                  .size(44.dp)
+                  .size(40.dp)
                   .clip(CircleShape)
                   .background(
                     Brush.linearGradient(
@@ -203,7 +208,11 @@ fun DashboardScreen(
                   color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                  text = stringResource(R.string.tagline),
+                  text = if (settings.autoUpdateSystemLockWallpaper) {
+                    "Her ekran kapandığında yeni ayet"
+                  } else {
+                    "Otomatik değişim duraklatıldı"
+                  },
                   style = MaterialTheme.typography.bodyMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -219,39 +228,27 @@ fun DashboardScreen(
 
           Spacer(modifier = Modifier.height(14.dp))
 
-          Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-            shape = RoundedCornerShape(16.dp),
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .widthIn(max = 310.dp)
+              .aspectRatio(9f / 16.2f)
+              .clip(RoundedCornerShape(30.dp))
+              .border(
+                width = 3.dp,
+                color = MaterialTheme.colorScheme.outline,
+                shape = RoundedCornerShape(30.dp),
+              ),
           ) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Box(
-                modifier = Modifier
-                  .size(9.dp)
-                  .clip(CircleShape)
-                  .background(
-                    if (settings.autoUpdateSystemLockWallpaper) {
-                      MaterialTheme.colorScheme.primary
-                    } else {
-                      MaterialTheme.colorScheme.outline
-                    }
-                  )
-              )
-              Spacer(modifier = Modifier.width(10.dp))
-              Text(
-                text = if (settings.autoUpdateSystemLockWallpaper) {
-                  "Telefonunun kendi kilit ekranında, saatin altında her kilitlenişte yeni bir ayet gösterilir."
-                } else {
-                  "Otomatik kilit ekranı ayeti duraklatıldı. Açmak için anahtarı etkinleştir."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-            }
+            TevhidLockScreenSurface(
+              settings = settings,
+              isInteractiveLockMode = false,
+              onNextVerse = { viewModel.nextVerse() },
+              onToggleFavorite = { id -> viewModel.toggleFavoriteVerse(id) },
+              onIncrementZikir = { viewModel.incrementZikir() },
+              onResetZikir = { viewModel.resetZikir() },
+              onUnlock = applyNow,
+            )
           }
 
           Spacer(modifier = Modifier.height(14.dp))
@@ -266,93 +263,54 @@ fun DashboardScreen(
                 .weight(1f)
                 .testTag("btn_apply_system_wallpaper"),
               shape = RoundedCornerShape(14.dp),
-              contentPadding = PaddingValues(vertical = 13.dp, horizontal = 12.dp),
+              contentPadding = PaddingValues(vertical = 12.dp, horizontal = 10.dp),
             ) {
               Icon(
                 imageVector = Icons.Outlined.Wallpaper,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
               )
-              Spacer(modifier = Modifier.width(8.dp))
+              Spacer(modifier = Modifier.width(6.dp))
               Text(
                 text = "Kilit Ekranına Uygula",
                 fontWeight = FontWeight.SemiBold,
               )
             }
 
-            FilledTonalButton(
-              onClick = onNavigateToCustomize,
-              modifier = Modifier
-                .weight(1f)
-                .testTag("open_widgets_studio_button"),
+            OutlinedButton(
+              onClick = { viewModel.nextVerse() },
+              modifier = Modifier.testTag("preview_next_verse_btn"),
               shape = RoundedCornerShape(14.dp),
-              contentPadding = PaddingValues(vertical = 13.dp, horizontal = 12.dp),
-              colors = ButtonDefaults.filledTonalButtonColors(),
+              contentPadding = PaddingValues(vertical = 12.dp, horizontal = 14.dp),
             ) {
               Icon(
-                imageVector = Icons.Outlined.Widgets,
-                contentDescription = null,
+                imageVector = Icons.Filled.Refresh,
+                contentDescription = "Yeni ayet seç",
                 modifier = Modifier.size(18.dp),
               )
-              Spacer(modifier = Modifier.width(8.dp))
-              Text(text = "Tema & Widget")
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Yeni Ayet")
             }
           }
-        }
-      }
-    }
 
-    // Background Continuity Permissions (no intrusive overlay required for Style #1)
-    item {
-      Card(
-        modifier = Modifier
-          .fillMaxWidth()
-          .widthIn(max = 640.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-      ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-          Text(
-            text = "Kesintisiz Çalışma Ayarları",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-          )
-          Text(
-            text = "Ekran her kapandığında yeni ayetin telefonun kilit duvar kağıdına yazılması için:",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Spacer(modifier = Modifier.height(12.dp))
+          Spacer(modifier = Modifier.height(8.dp))
 
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            SystemSettingRow(
-              icon = Icons.Outlined.NotificationsActive,
-              title = "Arka Plan Servis Bildirimi",
-              subtitle = "Kilit dinleme servisinin sistem tarafından kapatılmaması için gereklidir",
-              isReady = readiness.hasNotificationPermission,
-              actionLabel = "İzin Ver",
-              testTag = "grant_notification_btn",
-              onAction = {
-                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-              },
+          FilledTonalButton(
+            onClick = onNavigateToCustomize,
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("open_widgets_studio_button"),
+            shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(vertical = 11.dp, horizontal = 12.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.Widgets,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
             )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Arka Plan, Şehir ve Widget Ayarları")
           }
-
-          SystemSettingRow(
-            icon = Icons.Outlined.BatteryChargingFull,
-            title = "Pil Kısıtlamasından Muaf Tut",
-            subtitle = "Telefon uyku modundayken her kilit açılışında yeni ayet hazırlar",
-            isReady = readiness.ignoringBatteryOptimization,
-            actionLabel = "Pil Ayarları",
-            testTag = "btn_battery_settings",
-            onAction = {
-              runCatching {
-                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-              }
-            },
-          )
         }
       }
     }
@@ -433,106 +391,78 @@ fun DashboardScreen(
       }
     }
 
-    // Live Lock Screen Preview Frame (matches native lock screen layout)
+    // Background Continuity Permissions
     item {
-      Column(
+      Card(
         modifier = Modifier
           .fillMaxWidth()
           .widthIn(max = 640.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column {
-            Text(
-              text = "Kilit Ekranı Önizlemesi",
-              style = MaterialTheme.typography.titleLarge,
-            )
-            Text(
-              text = "${settings.themeStyle.titleTr} • Saatin altında yalnızca ayet",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-
-          OutlinedButton(
-            onClick = { viewModel.nextVerse() },
-            shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-            modifier = Modifier.testTag("preview_next_verse_btn"),
-          ) {
-            Icon(
-              imageVector = Icons.Filled.Refresh,
-              contentDescription = "Yeni ayet önizle",
-              modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text("Yeni Ayet", style = MaterialTheme.typography.labelLarge)
-          }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 360.dp)
-            .align(Alignment.CenterHorizontally)
-            .aspectRatio(9f / 16.5f)
-            .clip(RoundedCornerShape(34.dp))
-            .border(
-              width = 4.dp,
-              color = MaterialTheme.colorScheme.outline,
-              shape = RoundedCornerShape(34.dp),
-            ),
-        ) {
-          TevhidLockScreenSurface(
-            settings = settings,
-            isInteractiveLockMode = false,
-            onNextVerse = { viewModel.nextVerse() },
-            onToggleFavorite = { id -> viewModel.toggleFavoriteVerse(id) },
-            onIncrementZikir = { viewModel.incrementZikir() },
-            onResetZikir = { viewModel.resetZikir() },
-            onUnlock = applyNow,
+        Column(modifier = Modifier.padding(18.dp)) {
+          Text(
+            text = "Kesintisiz Çalışma Ayarları",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
           )
-        }
+          Text(
+            text = "Ekran her kapandığında yeni ayetin telefonun kilit duvar kağıdına yazılması için:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(modifier = Modifier.height(12.dp))
 
-        Spacer(modifier = Modifier.height(12.dp))
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            SystemSettingRow(
+              icon = Icons.Outlined.NotificationsActive,
+              title = "Arka Plan Servis Bildirimi",
+              subtitle = "Kilit dinleme servisinin sistem tarafından kapatılmaması için gereklidir",
+              isReady = readiness.hasNotificationPermission,
+              actionLabel = "İzin Ver",
+              testTag = "grant_notification_btn",
+              onAction = {
+                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+              },
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+          }
 
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          OutlinedButton(
-            onClick = applyNow,
-            modifier = Modifier
-              .weight(1f)
-              .testTag("apply_preview_wallpaper_btn"),
-            shape = RoundedCornerShape(14.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.Wallpaper,
-              contentDescription = null,
-              modifier = Modifier.size(17.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Kilit Ekranına Uygula")
-          }
-          OutlinedButton(
-            onClick = onNavigateToCustomize,
-            modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(14.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.Tune,
-              contentDescription = null,
-              modifier = Modifier.size(17.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Düzenle")
-          }
+          SystemSettingRow(
+            icon = Icons.Outlined.BatteryChargingFull,
+            title = "Pil Kısıtlamasından Muaf Tut",
+            subtitle = "Telefon uyku modundayken her kilit açılışında yeni ayet hazırlar",
+            isReady = readiness.ignoringBatteryOptimization,
+            actionLabel = "Pil Ayarları",
+            testTag = "btn_battery_settings",
+            onAction = {
+              runCatching {
+                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+              }
+            },
+          )
+
+          HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+          SystemSettingRow(
+            icon = Icons.Outlined.Settings,
+            title = "Otomatik Başlatma (Xiaomi / Samsung)",
+            subtitle = "Uygulama arka planda kapatılsa bile ayet değişiminin sürmesi için açın",
+            isReady = false,
+            actionLabel = "Uygulama Ayarı",
+            testTag = "btn_app_details_settings",
+            onAction = {
+              runCatching {
+                context.startActivity(
+                  Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${context.packageName}"),
+                  )
+                )
+              }
+            },
+          )
         }
       }
     }

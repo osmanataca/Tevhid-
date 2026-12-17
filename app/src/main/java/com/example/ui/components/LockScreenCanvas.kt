@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,18 +36,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.Mosque
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -68,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -76,6 +76,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -118,6 +119,15 @@ data class LockPalette(
 )
 
 fun paletteForTheme(style: LockThemeStyle): LockPalette = when (style) {
+  LockThemeStyle.MOSQUE_TWILIGHT -> LockPalette(
+    gradientColors = listOf(Color(0xFF0A4798), Color(0xFF1D62AD), Color(0xFF163259)),
+    primaryText = Color(0xFFFFFFFF),
+    secondaryText = Color(0xFFE9F1FB),
+    accentColor = Color(0xFFFFFFFF),
+    cardBg = Color(0x36061D42),
+    cardBorder = Color(0x45FFFFFF),
+    ornamentColor = Color(0x1EFFFFFF),
+  )
   LockThemeStyle.MEDINA_EMERALD -> LockPalette(
     gradientColors = listOf(Color(0xFF0E3227), Color(0xFF071B15), Color(0xFF040E0B)),
     primaryText = Color(0xFFF6F2E9),
@@ -198,6 +208,9 @@ fun TevhidLockScreenSurface(
   val timeFormatted = remember(nowMillis) {
     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMillis))
   }
+  val lockDateHeader = remember(nowMillis / 60_000L) {
+    SimpleDateFormat("d MMMM EEEE", Locale("tr", "TR")).format(Date(nowMillis))
+  }
   val hijriDate = remember(nowMillis / 86_400_000L) {
     PrayerTimeCalculator.hijriDateFormatted(calendar)
   }
@@ -206,6 +219,18 @@ fun TevhidLockScreenSurface(
   }
   val esmaToday = remember(nowMillis / 86_400_000L) {
     VerseRepository.esmaForDay(nowMillis / 86_400_000L)
+  }
+
+  val textShadow = remember(settings.themeStyle) {
+    if (settings.themeStyle.isLightSurface) {
+      null
+    } else {
+      Shadow(
+        color = Color(0x88030A18),
+        offset = Offset(0f, 3f),
+        blurRadius = 10f,
+      )
+    }
   }
 
   val dragOffsetY = remember { Animatable(0f) }
@@ -243,11 +268,20 @@ fun TevhidLockScreenSurface(
       }
     )
 
+  val enabledWidgets = remember(settings.widgets) {
+    settings.widgets.filter { it.enabled }.sortedBy { it.order }
+  }
+  val showAyet = enabledWidgets.any { it.type == LockWidgetType.AYET_CARD }
+  val showPrayer = enabledWidgets.any { it.type == LockWidgetType.PRAYER_TIMES }
+  val extraWidgets = remember(enabledWidgets) {
+    enabledWidgets.filter {
+      it.type != LockWidgetType.AYET_CARD && it.type != LockWidgetType.PRAYER_TIMES
+    }
+  }
+
   Box(modifier = baseModifier) {
-    // Background Layer
     LockBackgroundLayer(settings = settings, palette = palette)
 
-    // Foreground Content
     Column(
       modifier = Modifier
         .fillMaxSize()
@@ -262,45 +296,43 @@ fun TevhidLockScreenSurface(
             Modifier
           }
         )
-        .padding(horizontal = if (isInteractiveLockMode) 20.dp else 14.dp),
+        .padding(horizontal = if (isInteractiveLockMode) 26.dp else 22.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Spacer(modifier = Modifier.height(if (isInteractiveLockMode) 14.dp else 10.dp))
-
-      // Top micro bar
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Surface(
-          color = palette.cardBg,
-          shape = RoundedCornerShape(50),
-          border = androidx.compose.foundation.BorderStroke(0.7.dp, palette.cardBorder),
+      if (isInteractiveLockMode && onOpenCustomize != null) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+          Surface(
+            color = palette.cardBg,
+            shape = RoundedCornerShape(50),
+            border = androidx.compose.foundation.BorderStroke(0.7.dp, palette.cardBorder),
           ) {
-            Icon(
-              imageVector = Icons.Outlined.AutoAwesome,
-              contentDescription = null,
-              tint = palette.accentColor,
-              modifier = Modifier.size(13.dp),
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-              text = "TEVHİD",
-              color = palette.accentColor,
-              fontFamily = PlusJakartaFontFamily,
-              fontWeight = FontWeight.Bold,
-              fontSize = 10.sp,
-              letterSpacing = 1.4.sp,
-            )
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.AutoAwesome,
+                contentDescription = null,
+                tint = palette.accentColor,
+                modifier = Modifier.size(13.dp),
+              )
+              Spacer(modifier = Modifier.width(5.dp))
+              Text(
+                text = "TEVHİD",
+                color = palette.accentColor,
+                fontFamily = PlusJakartaFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                letterSpacing = 1.4.sp,
+              )
+            }
           }
-        }
 
-        if (isInteractiveLockMode && onOpenCustomize != null) {
           IconButton(
             onClick = onOpenCustomize,
             modifier = Modifier
@@ -315,52 +347,66 @@ fun TevhidLockScreenSurface(
             )
           }
         }
+      } else {
+        Spacer(modifier = Modifier.height(if (isInteractiveLockMode) 44.dp else 24.dp))
       }
 
-      Spacer(modifier = Modifier.height(if (isInteractiveLockMode) 12.dp else 6.dp))
+      // System-style Date + Bold Clock Header
+      Text(
+        text = lockDateHeader,
+        style = TextStyle(
+          fontFamily = PlusJakartaFontFamily,
+          fontWeight = FontWeight.Bold,
+          fontSize = if (isInteractiveLockMode) 16.sp else 11.5.sp,
+          color = palette.primaryText,
+          shadow = textShadow,
+        ),
+        textAlign = TextAlign.Center,
+      )
 
-      // Digital Clock
       LockClockHeader(
         timeFormatted = timeFormatted,
         clockFontStyle = settings.clockFontStyle,
-        scale = settings.clockSizeScale * (if (isInteractiveLockMode) 1f else 0.72f),
+        scale = settings.clockSizeScale * (if (isInteractiveLockMode) 1f else 0.70f),
         textColor = palette.primaryText,
+        shadow = textShadow,
       )
 
-      Spacer(modifier = Modifier.height(if (isInteractiveLockMode) 16.dp else 10.dp))
-
-      // Customizable Widgets Column
-      val enabledWidgets = remember(settings.widgets) {
-        settings.widgets.filter { it.enabled }.sortedBy { it.order }
-      }
+      Spacer(modifier = Modifier.height(if (isInteractiveLockMode) 8.dp else 2.dp))
 
       Column(
         modifier = Modifier
           .weight(1f)
           .fillMaxWidth()
           .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(if (isInteractiveLockMode) 10.dp else 7.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isInteractiveLockMode) 12.dp else 8.dp),
       ) {
-        enabledWidgets.forEach { widgetConfig ->
-          LockScreenWidgetRenderer(
-            config = widgetConfig,
+        if (showAyet || showPrayer) {
+          SkyTwoColumnWidgetRow(
+            showAyet = showAyet,
+            showPrayer = showPrayer,
             settings = settings,
             palette = palette,
             verse = verse,
-            isFavorite = verse.id in settings.favoriteVerseIds,
             prayerSchedule = prayerSchedule,
-            hijriDate = hijriDate,
-            gregorianDate = gregorianDate,
-            esmaName = esmaToday,
+            textShadow = textShadow,
             isPreview = !isInteractiveLockMode,
             onNextVerse = {
               haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
               onNextVerse()
             },
-            onToggleFavorite = {
-              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-              onToggleFavorite(verse.id)
-            },
+          )
+        }
+
+        extraWidgets.forEach { widgetConfig ->
+          LockScreenWidgetRenderer(
+            config = widgetConfig,
+            settings = settings,
+            palette = palette,
+            hijriDate = hijriDate,
+            gregorianDate = gregorianDate,
+            esmaName = esmaToday,
+            isPreview = !isInteractiveLockMode,
             onIncrementZikir = {
               haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
               onIncrementZikir()
@@ -371,15 +417,176 @@ fun TevhidLockScreenSurface(
         Spacer(modifier = Modifier.height(8.dp))
       }
 
-      // Swipe up to unlock footer
-      SwipeUpUnlockFooter(
-        palette = palette,
-        isInteractiveLockMode = isInteractiveLockMode,
-        onUnlockClick = {
-          haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-          onUnlock()
-        },
-      )
+      if (isInteractiveLockMode) {
+        SwipeUpUnlockFooter(
+          palette = palette,
+          isInteractiveLockMode = true,
+          onUnlockClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onUnlock()
+          },
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun SkyTwoColumnWidgetRow(
+  showAyet: Boolean,
+  showPrayer: Boolean,
+  settings: LockScreenSettings,
+  palette: LockPalette,
+  verse: com.example.model.Verse,
+  prayerSchedule: DailyPrayerSchedule,
+  textShadow: Shadow?,
+  isPreview: Boolean,
+  onNextVerse: () -> Unit,
+) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(horizontal = if (isPreview) 6.dp else 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(if (isPreview) 10.dp else 14.dp),
+    verticalAlignment = Alignment.Top,
+  ) {
+    if (showAyet) {
+      Column(
+        modifier = Modifier
+          .weight(1.18f)
+          .clip(RoundedCornerShape(10.dp))
+          .clickable { onNextVerse() }
+          .padding(vertical = 2.dp)
+          .testTag("lock_verse_sky_block"),
+      ) {
+        if (settings.showSurahBadge) {
+          Text(
+            text = "${verse.surahName} ${verse.surahNumber}:${verse.ayahNumber}",
+            style = TextStyle(
+              fontFamily = PlusJakartaFontFamily,
+              fontWeight = FontWeight.Bold,
+              fontSize = if (isPreview) 10.5.sp else 13.5.sp,
+              color = palette.accentColor,
+              shadow = textShadow,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Spacer(modifier = Modifier.height(if (isPreview) 1.dp else 3.dp))
+        }
+
+        if (settings.showTurkishMeal) {
+          Text(
+            text = verse.turkish,
+            style = TextStyle(
+              fontFamily = PlusJakartaFontFamily,
+              fontWeight = FontWeight.SemiBold,
+              fontSize = if (isPreview) 8.5.sp else 12.sp,
+              lineHeight = if (isPreview) 11.5.sp else 16.sp,
+              color = palette.primaryText,
+              shadow = textShadow,
+            ),
+            maxLines = 5,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+
+        if (settings.showArabicText) {
+          Spacer(modifier = Modifier.height(if (isPreview) 3.dp else 5.dp))
+          CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Text(
+              text = verse.arabic,
+              style = TextStyle(
+                fontFamily = AmiriFontFamily,
+                fontSize = if (isPreview) 12.sp else 16.sp,
+                lineHeight = if (isPreview) 18.sp else 24.sp,
+                color = palette.secondaryText,
+                shadow = textShadow,
+              ),
+              textAlign = TextAlign.Right,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.fillMaxWidth(),
+            )
+          }
+        }
+      }
+    }
+
+    if (showPrayer) {
+      val nextIdx = remember(prayerSchedule) {
+        prayerSchedule.entries.indexOfFirst { it.nameTr == prayerSchedule.nextPrayer.nameTr }
+          .takeIf { it >= 0 } ?: 0
+      }
+      val firstPrayer = prayerSchedule.entries[nextIdx]
+      val secondPrayer = prayerSchedule.entries[(nextIdx + 1) % prayerSchedule.entries.size]
+      val remH = prayerSchedule.remainingMinutes / 60
+      val remM = prayerSchedule.remainingMinutes % 60
+      val countdown = remember(remH, remM) {
+        String.format(Locale.getDefault(), "%02d:%02d", remH, remM)
+      }
+
+      Column(
+        modifier = Modifier.weight(0.92f),
+        horizontalAlignment = Alignment.Start,
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(
+            imageVector = Icons.Outlined.WbTwilight,
+            contentDescription = null,
+            tint = palette.secondaryText,
+            modifier = Modifier.size(if (isPreview) 12.dp else 15.dp),
+          )
+          Spacer(modifier = Modifier.width(if (isPreview) 4.dp else 6.dp))
+          Text(
+            text = "${firstPrayer.nameTr} ${firstPrayer.formattedTime}",
+            style = TextStyle(
+              fontFamily = PlusJakartaFontFamily,
+              fontWeight = FontWeight.Bold,
+              fontSize = if (isPreview) 9.5.sp else 12.5.sp,
+              color = palette.secondaryText,
+              shadow = textShadow,
+            ),
+            maxLines = 1,
+          )
+        }
+
+        Spacer(modifier = Modifier.height(if (isPreview) 3.dp else 5.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(
+            imageVector = Icons.Outlined.NightsStay,
+            contentDescription = null,
+            tint = palette.secondaryText,
+            modifier = Modifier.size(if (isPreview) 12.dp else 15.dp),
+          )
+          Spacer(modifier = Modifier.width(if (isPreview) 4.dp else 6.dp))
+          Text(
+            text = "${secondPrayer.nameTr} ${secondPrayer.formattedTime}",
+            style = TextStyle(
+              fontFamily = PlusJakartaFontFamily,
+              fontWeight = FontWeight.Bold,
+              fontSize = if (isPreview) 9.5.sp else 12.5.sp,
+              color = palette.secondaryText,
+              shadow = textShadow,
+            ),
+            maxLines = 1,
+          )
+        }
+
+        Spacer(modifier = Modifier.height(if (isPreview) 3.dp else 5.dp))
+
+        Text(
+          text = countdown,
+          style = TextStyle(
+            fontFamily = PlusJakartaFontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = if (isPreview) 15.sp else 20.sp,
+            color = palette.primaryText,
+            shadow = textShadow,
+          ),
+        )
+      }
     }
   }
 }
@@ -390,7 +597,25 @@ private fun LockBackgroundLayer(
   palette: LockPalette,
 ) {
   Box(modifier = Modifier.fillMaxSize()) {
-    if (settings.themeStyle == LockThemeStyle.CUSTOM_PHOTO && settings.customWallpaperUri != null) {
+    if (settings.themeStyle == LockThemeStyle.MOSQUE_TWILIGHT) {
+      Image(
+        painter = painterResource(id = R.drawable.lock_mosque_dusk),
+        contentDescription = "Sultanahmet akşamı arka planı",
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+      )
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .background(
+            Brush.verticalGradient(
+              0f to Color(0x66041838),
+              0.38f to Color(0x2807234B),
+              0.56f to Color.Transparent,
+            )
+          )
+      )
+    } else if (settings.themeStyle == LockThemeStyle.CUSTOM_PHOTO && settings.customWallpaperUri != null) {
       AsyncImage(
         model = settings.customWallpaperUri,
         contentDescription = "Özel kilit ekranı duvar kağıdı",
@@ -457,6 +682,7 @@ private fun LockClockHeader(
   clockFontStyle: ClockFontStyle,
   scale: Float,
   textColor: Color,
+  shadow: Shadow?,
 ) {
   val fontFamily = when (clockFontStyle) {
     ClockFontStyle.EDITORIAL_SERIF -> PlayfairFontFamily
@@ -465,7 +691,7 @@ private fun LockClockHeader(
     ClockFontStyle.CALLIGRAPHIC_AMIRI -> AmiriFontFamily
   }
   val fontWeight = when (clockFontStyle) {
-    ClockFontStyle.MODERN_SANS -> FontWeight.Light
+    ClockFontStyle.MODERN_SANS -> FontWeight.Bold
     ClockFontStyle.TABULAR_MONO -> FontWeight.Medium
     else -> FontWeight.Normal
   }
@@ -475,9 +701,10 @@ private fun LockClockHeader(
     style = TextStyle(
       fontFamily = fontFamily,
       fontWeight = fontWeight,
-      fontSize = (72f * scale).sp,
-      letterSpacing = if (clockFontStyle == ClockFontStyle.TABULAR_MONO) 2.sp else (-1).sp,
+      fontSize = (70f * scale).sp,
+      letterSpacing = if (clockFontStyle == ClockFontStyle.TABULAR_MONO) 2.sp else (-1.5).sp,
       color = textColor,
+      shadow = shadow,
     ),
     textAlign = TextAlign.Center,
   )
@@ -488,34 +715,32 @@ private fun LockScreenWidgetRenderer(
   config: LockWidgetConfig,
   settings: LockScreenSettings,
   palette: LockPalette,
-  verse: com.example.model.Verse,
-  isFavorite: Boolean,
-  prayerSchedule: DailyPrayerSchedule,
   hijriDate: String,
   gregorianDate: String,
   esmaName: com.example.model.EsmaName,
   isPreview: Boolean,
-  onNextVerse: () -> Unit,
-  onToggleFavorite: () -> Unit,
   onIncrementZikir: () -> Unit,
   onResetZikir: () -> Unit,
 ) {
   val cardModifier = Modifier
     .fillMaxWidth()
-    .clip(RoundedCornerShape(if (isPreview) 16.dp else 22.dp))
+    .clip(RoundedCornerShape(if (isPreview) 14.dp else 20.dp))
     .background(palette.cardBg)
     .border(
       width = 0.8.dp,
       color = palette.cardBorder,
-      shape = RoundedCornerShape(if (isPreview) 16.dp else 22.dp),
+      shape = RoundedCornerShape(if (isPreview) 14.dp else 20.dp),
     )
 
   when (config.type) {
+    LockWidgetType.AYET_CARD,
+    LockWidgetType.PRAYER_TIMES -> Unit
+
     LockWidgetType.HIJRI_DATE -> {
       Row(
         modifier = cardModifier.padding(
-          horizontal = if (isPreview) 12.dp else 16.dp,
-          vertical = if (config.compact) 10.dp else 14.dp,
+          horizontal = if (isPreview) 10.dp else 14.dp,
+          vertical = if (config.compact) 8.dp else 12.dp,
         ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -525,15 +750,15 @@ private fun LockScreenWidgetRenderer(
             imageVector = Icons.Outlined.CalendarMonth,
             contentDescription = null,
             tint = palette.accentColor,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(15.dp),
           )
-          Spacer(modifier = Modifier.width(8.dp))
+          Spacer(modifier = Modifier.width(6.dp))
           Text(
             text = hijriDate,
             color = palette.primaryText,
             fontFamily = PlusJakartaFontFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = if (isPreview) 11.sp else 13.sp,
+            fontSize = if (isPreview) 10.sp else 12.sp,
           )
         }
         if (!config.compact) {
@@ -541,169 +766,8 @@ private fun LockScreenWidgetRenderer(
             text = gregorianDate,
             color = palette.secondaryText,
             fontFamily = PlusJakartaFontFamily,
-            fontSize = if (isPreview) 10.sp else 12.sp,
+            fontSize = if (isPreview) 9.sp else 11.sp,
           )
-        }
-      }
-    }
-
-    LockWidgetType.AYET_CARD -> {
-      Column(
-        modifier = cardModifier
-          .clickable { onNextVerse() }
-          .padding(if (isPreview) 12.dp else 18.dp),
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          if (settings.showSurahBadge) {
-            Surface(
-              color = palette.accentColor.copy(alpha = 0.16f),
-              shape = RoundedCornerShape(50),
-            ) {
-              Text(
-                text = "${verse.surahName} ${verse.surahNumber}:${verse.ayahNumber}",
-                color = palette.accentColor,
-                fontFamily = PlusJakartaFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = if (isPreview) 10.sp else 11.sp,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-              )
-            }
-          } else {
-            Spacer(modifier = Modifier.width(1.dp))
-          }
-
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-              onClick = onToggleFavorite,
-              modifier = Modifier
-                .size(if (isPreview) 28.dp else 36.dp)
-                .testTag("lock_verse_fav_btn"),
-            ) {
-              Icon(
-                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                contentDescription = "Ayeti Favorile",
-                tint = if (isFavorite) palette.accentColor else palette.secondaryText,
-                modifier = Modifier.size(if (isPreview) 16.dp else 18.dp),
-              )
-            }
-            IconButton(
-              onClick = onNextVerse,
-              modifier = Modifier
-                .size(if (isPreview) 28.dp else 36.dp)
-                .testTag("lock_verse_next_btn"),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.Refresh,
-                contentDescription = "Yeni Ayet Getir",
-                tint = palette.secondaryText,
-                modifier = Modifier.size(if (isPreview) 16.dp else 18.dp),
-              )
-            }
-          }
-        }
-
-        if (settings.showArabicText) {
-          Spacer(modifier = Modifier.height(if (isPreview) 6.dp else 10.dp))
-          CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Text(
-              text = verse.arabic,
-              color = palette.accentColor,
-              fontFamily = AmiriFontFamily,
-              fontSize = if (config.compact || isPreview) 18.sp else 23.sp,
-              lineHeight = if (config.compact || isPreview) 29.sp else 38.sp,
-              textAlign = TextAlign.Right,
-              maxLines = if (config.compact) 2 else 5,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
-        }
-
-        if (settings.showTurkishMeal) {
-          Spacer(modifier = Modifier.height(if (isPreview) 6.dp else 10.dp))
-          Text(
-            text = "“${verse.turkish}”",
-            color = palette.primaryText,
-            fontFamily = PlusJakartaFontFamily,
-            fontSize = if (isPreview) 12.sp else 15.sp,
-            lineHeight = if (isPreview) 17.sp else 22.sp,
-            maxLines = if (config.compact) 3 else 6,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
-    }
-
-    LockWidgetType.PRAYER_TIMES -> {
-      Column(
-        modifier = cardModifier.padding(if (isPreview) 12.dp else 15.dp),
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-              imageVector = Icons.Outlined.Mosque,
-              contentDescription = null,
-              tint = palette.accentColor,
-              modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-              text = "${prayerSchedule.nextPrayer.nameTr} Vaktine",
-              color = palette.secondaryText,
-              fontFamily = PlusJakartaFontFamily,
-              fontSize = if (isPreview) 11.sp else 12.sp,
-            )
-          }
-          Text(
-            text = "${prayerSchedule.remainingFormatted} • ${prayerSchedule.nextPrayer.formattedTime}",
-            color = palette.accentColor,
-            fontFamily = JetBrainsMonoFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = if (isPreview) 11.sp else 13.sp,
-          )
-        }
-
-        if (!config.compact) {
-          Spacer(modifier = Modifier.height(10.dp))
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            prayerSchedule.entries.forEach { entry ->
-              val isNext = entry.nameTr == prayerSchedule.nextPrayer.nameTr
-              Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(
-                    if (isNext) palette.accentColor.copy(alpha = 0.2f) else Color.Transparent
-                  )
-                  .padding(horizontal = 6.dp, vertical = 4.dp),
-              ) {
-                Text(
-                  text = entry.nameTr,
-                  color = if (isNext) palette.accentColor else palette.secondaryText,
-                  fontFamily = PlusJakartaFontFamily,
-                  fontSize = 10.sp,
-                  fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
-                )
-                Text(
-                  text = entry.formattedTime,
-                  color = if (isNext) palette.primaryText else palette.secondaryText,
-                  fontFamily = JetBrainsMonoFontFamily,
-                  fontSize = 11.sp,
-                )
-              }
-            }
-          }
         }
       }
     }
@@ -714,7 +778,7 @@ private fun LockScreenWidgetRenderer(
       Column(
         modifier = cardModifier
           .clickable { onIncrementZikir() }
-          .padding(if (isPreview) 12.dp else 15.dp)
+          .padding(if (isPreview) 10.dp else 14.dp)
           .testTag("lock_zikirmatik_widget"),
       ) {
         Row(
@@ -727,7 +791,7 @@ private fun LockScreenWidgetRenderer(
               imageVector = Icons.Outlined.TouchApp,
               contentDescription = null,
               tint = palette.accentColor,
-              modifier = Modifier.size(16.dp),
+              modifier = Modifier.size(15.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
@@ -735,7 +799,7 @@ private fun LockScreenWidgetRenderer(
               color = palette.primaryText,
               fontFamily = PlusJakartaFontFamily,
               fontWeight = FontWeight.SemiBold,
-              fontSize = if (isPreview) 12.sp else 14.sp,
+              fontSize = if (isPreview) 10.sp else 13.sp,
             )
           }
 
@@ -745,7 +809,7 @@ private fun LockScreenWidgetRenderer(
               color = palette.accentColor,
               fontFamily = JetBrainsMonoFontFamily,
               fontWeight = FontWeight.Bold,
-              fontSize = if (isPreview) 12.sp else 14.sp,
+              fontSize = if (isPreview) 10.sp else 13.sp,
             )
             if (!config.compact) {
               Spacer(modifier = Modifier.width(6.dp))
@@ -763,12 +827,12 @@ private fun LockScreenWidgetRenderer(
             }
           }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         LinearProgressIndicator(
           progress = { progress },
           modifier = Modifier
             .fillMaxWidth()
-            .height(5.dp)
+            .height(4.dp)
             .clip(RoundedCornerShape(50)),
           color = palette.accentColor,
           trackColor = palette.primaryText.copy(alpha = 0.14f),
@@ -778,7 +842,7 @@ private fun LockScreenWidgetRenderer(
 
     LockWidgetType.ESMA_UL_HUSNA -> {
       Row(
-        modifier = cardModifier.padding(if (isPreview) 12.dp else 15.dp),
+        modifier = cardModifier.padding(if (isPreview) 10.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
@@ -788,7 +852,7 @@ private fun LockScreenWidgetRenderer(
             color = palette.accentColor,
             fontFamily = PlayfairFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = if (isPreview) 14.sp else 16.sp,
+            fontSize = if (isPreview) 12.sp else 15.sp,
           )
           if (!config.compact) {
             Spacer(modifier = Modifier.height(2.dp))
@@ -796,30 +860,30 @@ private fun LockScreenWidgetRenderer(
               text = esmaName.meaning,
               color = palette.secondaryText,
               fontFamily = PlusJakartaFontFamily,
-              fontSize = if (isPreview) 11.sp else 12.sp,
+              fontSize = if (isPreview) 10.sp else 12.sp,
             )
           }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
           text = esmaName.arabic,
           color = palette.primaryText,
           fontFamily = AmiriFontFamily,
-          fontSize = if (isPreview) 20.sp else 24.sp,
+          fontSize = if (isPreview) 18.sp else 22.sp,
         )
       }
     }
 
     LockWidgetType.DAILY_NIYET -> {
       Row(
-        modifier = cardModifier.padding(if (isPreview) 12.dp else 15.dp),
+        modifier = cardModifier.padding(if (isPreview) 10.dp else 14.dp),
         verticalAlignment = Alignment.Top,
       ) {
         Icon(
           imageVector = Icons.Outlined.EditNote,
           contentDescription = null,
           tint = palette.accentColor,
-          modifier = Modifier.size(18.dp),
+          modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.width(8.dp))
         Column {
@@ -828,15 +892,15 @@ private fun LockScreenWidgetRenderer(
             color = palette.accentColor,
             fontFamily = PlusJakartaFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
+            fontSize = 9.sp,
             letterSpacing = 1.sp,
           )
-          Spacer(modifier = Modifier.height(3.dp))
+          Spacer(modifier = Modifier.height(2.dp))
           Text(
             text = settings.dailyNiyetText.ifBlank { "Hayırlı ve bereketli bir gün niyetiyle." },
             color = palette.primaryText,
             fontFamily = PlusJakartaFontFamily,
-            fontSize = if (isPreview) 11.sp else 13.sp,
+            fontSize = if (isPreview) 10.sp else 12.sp,
             maxLines = if (config.compact) 2 else 4,
             overflow = TextOverflow.Ellipsis,
           )

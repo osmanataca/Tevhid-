@@ -3,6 +3,7 @@ package com.example
 import com.example.data.PrayerTimeCalculator
 import com.example.data.VerseRepository
 import com.example.model.LockScreenSettings
+import com.example.model.LockThemeStyle
 import com.example.model.LockWidgetType
 import com.example.model.TurkishCity
 import com.example.model.VerseCategory
@@ -24,13 +25,14 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun defaultLockScreen_usesNativeSystemLockWallpaperAndAyetOnly() {
+  fun defaultLockScreen_usesMosqueTwilightAyetAndPrayerWidgets() {
     val defaults = LockScreenSettings()
     assertFalse(defaults.isLockScreenEnabled)
     assertTrue(defaults.autoUpdateSystemLockWallpaper)
-    val enabled = defaults.widgets.filter { it.enabled }
-    assertEquals(1, enabled.size)
-    assertEquals(LockWidgetType.AYET_CARD, enabled.first().type)
+    assertFalse(defaults.showArabicText)
+    assertEquals(LockThemeStyle.MOSQUE_TWILIGHT, defaults.themeStyle)
+    val enabledTypes = defaults.widgets.filter { it.enabled }.map { it.type }.toSet()
+    assertEquals(setOf(LockWidgetType.AYET_CARD, LockWidgetType.PRAYER_TIMES), enabledTypes)
   }
 
   @Test

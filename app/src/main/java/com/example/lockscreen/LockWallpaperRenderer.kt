@@ -21,7 +21,9 @@ import com.example.data.PrayerTimeCalculator
 import com.example.data.VerseRepository
 import com.example.model.LockScreenSettings
 import com.example.model.LockThemeStyle
+import com.example.model.LockWidgetType
 import java.io.File
+import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -40,7 +42,7 @@ object LockWallpaperRenderer {
       val canvas = Canvas(bitmap)
 
       drawBackground(context, canvas, width, height, settings)
-      drawVerseCardAndWidgets(context, canvas, width, height, settings)
+      drawReferenceStyleSkyWidgets(context, canvas, width, height, settings)
 
       val wm = WallpaperManager.getInstance(context)
       wm.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
@@ -55,15 +57,33 @@ object LockWallpaperRenderer {
     height: Int,
     settings: LockScreenSettings,
   ) {
+    if (settings.themeStyle == LockThemeStyle.MOSQUE_TWILIGHT) {
+      val mosqueBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.lock_mosque_dusk)
+      if (mosqueBitmap != null) {
+        drawCoverBitmap(canvas, mosqueBitmap, width, height)
+        mosqueBitmap.recycle()
+
+        // Smooth top-sky readability scrim so clock and sky widgets stay crisp
+        val skyScrim = Paint().apply {
+          shader = LinearGradient(
+            0f,
+            0f,
+            0f,
+            height * 0.50f,
+            intArrayOf("#66041838".toColorInt(), "#3807234B".toColorInt(), "#00000000".toColorInt()),
+            floatArrayOf(0f, 0.58f, 1f),
+            Shader.TileMode.CLAMP,
+          )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height * 0.50f, skyScrim)
+        return
+      }
+    }
+
     if (settings.themeStyle == LockThemeStyle.CUSTOM_PHOTO && settings.customWallpaperUri != null) {
       val photo = loadBitmapFromUri(context, settings.customWallpaperUri)
       if (photo != null) {
-        val scale = maxOf(width.toFloat() / photo.width, height.toFloat() / photo.height)
-        val scaledW = (photo.width * scale).toInt()
-        val scaledH = (photo.height * scale).toInt()
-        val left = (width - scaledW) / 2
-        val top = (height - scaledH) / 2
-        canvas.drawBitmap(photo, null, Rect(left, top, left + scaledW, top + scaledH), null)
+        drawCoverBitmap(canvas, photo, width, height)
         photo.recycle()
 
         val dimPaint = Paint().apply {
@@ -75,9 +95,10 @@ object LockWallpaperRenderer {
     }
 
     val (topColor, midColor, bottomColor, ornamentHex) = when (settings.themeStyle) {
+      LockThemeStyle.MOSQUE_TWILIGHT,
+      LockThemeStyle.FAJR_DAWN -> Quad("#0E3B75", "#19538D", "#09182E", "#1CFFFFFF")
       LockThemeStyle.MEDINA_EMERALD -> Quad("#0E3227", "#071B15", "#040E0B", "#22E7C46D")
       LockThemeStyle.KAABA_OBSIDIAN -> Quad("#1A171C", "#0C0B0E", "#050506", "#22F0C665")
-      LockThemeStyle.FAJR_DAWN -> Quad("#10243C", "#193C4D", "#09131E", "#228BE0D2")
       LockThemeStyle.ANDALUS_PARCHMENT -> Quad("#F9F3E6", "#EDE2CC", "#E4D5B8", "#181B644A")
       LockThemeStyle.CUSTOM_PHOTO -> Quad("#0E3227", "#071B15", "#040E0B", "#22E7C46D")
     }
@@ -95,14 +116,13 @@ object LockWallpaperRenderer {
     }
     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-    // Geometric Rub al-Hizb ornament centered in upper-middle area
     val ornamentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = ornamentHex.toColorInt()
       style = Paint.Style.STROKE
       strokeWidth = width * 0.003f
     }
     val cx = width / 2f
-    val cy = height * 0.38f
+    val cy = height * 0.42f
     val r = width * 0.28f
     canvas.drawCircle(cx, cy, r * 0.9f, ornamentPaint)
     canvas.save()
@@ -112,7 +132,17 @@ object LockWallpaperRenderer {
     canvas.restore()
   }
 
-  private fun drawVerseCardAndWidgets(
+  private fun drawCoverBitmap(canvas: Canvas, source: Bitmap, width: Int, height: Int) {
+    val scale = maxOf(width.toFloat() / source.width, height.toFloat() / source.height)
+    val scaledW = (source.width * scale).toInt()
+    val scaledH = (source.height * scale).toInt()
+    val left = (width - scaledW) / 2
+    val top = (height - scaledH) / 2
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    canvas.drawBitmap(source, null, Rect(left, top, left + scaledW, top + scaledH), paint)
+  }
+
+  private fun drawReferenceStyleSkyWidgets(
     context: Context,
     canvas: Canvas,
     width: Int,
@@ -120,123 +150,198 @@ object LockWallpaperRenderer {
     settings: LockScreenSettings,
   ) {
     val isLight = settings.themeStyle.isLightSurface
-    val primaryColor = if (isLight) "#1A251F".toColorInt() else "#F6F2E9".toColorInt()
-    val secondaryColor = if (isLight) "#4F5D55".toColorInt() else "#BDD0C7".toColorInt()
-    val accentColor = when (settings.themeStyle) {
-      LockThemeStyle.FAJR_DAWN -> "#8BE0D2".toColorInt()
-      LockThemeStyle.ANDALUS_PARCHMENT -> "#1B644A".toColorInt()
-      else -> "#E7C46D".toColorInt()
+    val primaryColor = if (isLight) "#1A251F".toColorInt() else "#FFFFFF".toColorInt()
+    val secondaryColor = if (isLight) "#44544C".toColorInt() else "#E9F1FB".toColorInt()
+    val accentColor = when {
+      isLight -> "#1B644A".toColorInt()
+      settings.themeStyle == LockThemeStyle.MOSQUE_TWILIGHT -> "#FFFFFF".toColorInt()
+      settings.themeStyle == LockThemeStyle.FAJR_DAWN -> "#A8EAE0".toColorInt()
+      else -> "#F7E3A3".toColorInt()
     }
-    val cardBgColor = if (isLight) "#B8FFFBF2".toColorInt() else "#4D0E241C".toColorInt()
-    val cardBorderColor = if (isLight) "#551B644A".toColorInt() else "#66E7C46D".toColorInt()
+    val shadowColor = if (isLight) "#00000000".toColorInt() else "#8A030B1A".toColorInt()
 
     val amiriTypeface = ResourcesCompat.getFont(context, R.font.amiri) ?: Typeface.SERIF
     val jakartaTypeface = ResourcesCompat.getFont(context, R.font.plus_jakarta_sans) ?: Typeface.SANS_SERIF
 
     val verse = VerseRepository.findById(settings.currentVerseId)
-    val hijri = PrayerTimeCalculator.hijriDateFormatted()
-    val schedule = PrayerTimeCalculator.calculate(settings.selectedCity)
+    val now = Calendar.getInstance()
+    val schedule = PrayerTimeCalculator.calculate(settings.selectedCity, now)
+    val showAyetColumn = settings.widgets.any { it.type == LockWidgetType.AYET_CARD && it.enabled }
+    val showPrayerColumn = settings.widgets.any { it.type == LockWidgetType.PRAYER_TIMES && it.enabled }
 
-    val marginH = width * 0.08f
-    val cardWidth = (width - marginH * 2).toInt()
-    val innerPad = width * 0.055f
-    val textWidth = (cardWidth - innerPad * 2).toInt().coerceAtLeast(200)
+    // Positioned directly beneath the Android system lock screen clock, in the open sky zone
+    val topY = height * 0.255f
+    val marginH = width * 0.095f
+    val contentW = width - marginH * 2f
+    val columnGap = width * 0.055f
 
-    val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+    val leftWidth = if (showPrayerColumn) {
+      (contentW * 0.54f).toInt()
+    } else {
+      contentW.toInt()
+    }
+
+    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
       color = accentColor
       typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
-      textSize = width * 0.030f
+      textSize = width * 0.041f
+      setShadowLayer(6f, 0f, 2f, shadowColor)
     }
-    val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = accentColor
-      typeface = amiriTypeface
-      textSize = width * 0.054f
-    }
-    val turkishPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+
+    val mealPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
       color = primaryColor
-      typeface = jakartaTypeface
-      textSize = width * 0.038f
+      typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
+      textSize = width * 0.032f
+      setShadowLayer(6f, 0f, 2f, shadowColor)
     }
-    val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+
+    val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
       color = secondaryColor
-      typeface = jakartaTypeface
-      textSize = width * 0.029f
+      typeface = amiriTypeface
+      textSize = width * 0.042f
+      setShadowLayer(6f, 0f, 2f, shadowColor)
     }
 
-    val arabicLayout = if (settings.showArabicText) {
-      StaticLayout.Builder.obtain(verse.arabic, 0, verse.arabic.length, arabicPaint, textWidth)
-        .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
-        .setLineSpacing(0f, 1.35f)
-        .build()
-    } else {
-      null
+    if (showAyetColumn) {
+      var leftCursorY = topY
+      if (settings.showSurahBadge) {
+        val ref = "${verse.surahName} ${verse.surahNumber}:${verse.ayahNumber}"
+        canvas.drawText(ref, marginH, leftCursorY + titlePaint.textSize, titlePaint)
+        leftCursorY += titlePaint.textSize * 1.45f
+      }
+
+      if (settings.showTurkishMeal) {
+        val mealLayout = StaticLayout.Builder.obtain(
+          verse.turkish,
+          0,
+          verse.turkish.length,
+          mealPaint,
+          leftWidth.coerceAtLeast(180),
+        )
+          .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+          .setLineSpacing(0f, 1.15f)
+          .setMaxLines(5)
+          .build()
+
+        canvas.save()
+        canvas.translate(marginH, leftCursorY)
+        mealLayout.draw(canvas)
+        canvas.restore()
+        leftCursorY += mealLayout.height + width * 0.018f
+      }
+
+      if (settings.showArabicText) {
+        val arabicLayout = StaticLayout.Builder.obtain(
+          verse.arabic,
+          0,
+          verse.arabic.length,
+          arabicPaint,
+          leftWidth.coerceAtLeast(180),
+        )
+          .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
+          .setLineSpacing(0f, 1.25f)
+          .setMaxLines(3)
+          .build()
+
+        canvas.save()
+        canvas.translate(marginH, leftCursorY)
+        arabicLayout.draw(canvas)
+        canvas.restore()
+      }
     }
 
-    val mealText = "“${verse.turkish}”"
-    val turkishLayout = if (settings.showTurkishMeal) {
-      StaticLayout.Builder.obtain(mealText, 0, mealText.length, turkishPaint, textWidth)
-        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-        .setLineSpacing(0f, 1.25f)
-        .build()
-    } else {
-      null
+    // Right Column: Upcoming 2 prayer times + bold countdown (matching reference layout)
+    if (showPrayerColumn) {
+      val rightX = marginH + leftWidth + columnGap
+      var rightCursorY = topY
+
+      val nextIdx = schedule.entries.indexOfFirst { it.nameTr == schedule.nextPrayer.nameTr }
+        .takeIf { it >= 0 } ?: 0
+      val firstPrayer = schedule.entries[nextIdx]
+      val secondPrayer = schedule.entries[(nextIdx + 1) % schedule.entries.size]
+
+      val prayerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = secondaryColor
+        typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
+        textSize = width * 0.033f
+        setShadowLayer(6f, 0f, 2f, shadowColor)
+      }
+
+      val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = secondaryColor
+        style = Paint.Style.STROKE
+        strokeWidth = width * 0.0032f
+        setShadowLayer(6f, 0f, 2f, shadowColor)
+      }
+
+      val iconSize = width * 0.032f
+      val textStartX = rightX + iconSize + width * 0.018f
+
+      // Row 1: Next prayer with sun/horizon symbol
+      val row1CenterY = rightCursorY + prayerPaint.textSize * 0.68f
+      drawSunHorizonGlyph(canvas, rightX + iconSize / 2f, row1CenterY, iconSize * 0.45f, iconPaint)
+      canvas.drawText(
+        "${firstPrayer.nameTr} ${firstPrayer.formattedTime}",
+        textStartX,
+        rightCursorY + prayerPaint.textSize,
+        prayerPaint,
+      )
+      rightCursorY += prayerPaint.textSize * 1.55f
+
+      // Row 2: Following prayer with crescent symbol
+      val row2CenterY = rightCursorY + prayerPaint.textSize * 0.68f
+      drawCrescentGlyph(canvas, rightX + iconSize / 2f, row2CenterY, iconSize * 0.42f, iconPaint)
+      canvas.drawText(
+        "${secondPrayer.nameTr} ${secondPrayer.formattedTime}",
+        textStartX,
+        rightCursorY + prayerPaint.textSize,
+        prayerPaint,
+      )
+      rightCursorY += prayerPaint.textSize * 1.45f
+
+      // Row 3: Bold remaining countdown (e.g. "01:42" or "51 dk")
+      val countdownPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = primaryColor
+        typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
+        textSize = width * 0.056f
+        setShadowLayer(8f, 0f, 3f, shadowColor)
+      }
+      val remH = schedule.remainingMinutes / 60
+      val remM = schedule.remainingMinutes % 60
+      val remText = String.format("%02d:%02d", remH, remM)
+      canvas.drawText(remText, rightX, rightCursorY + countdownPaint.textSize, countdownPaint)
     }
+  }
 
-    val showHijri = settings.widgets.any { it.type == com.example.model.LockWidgetType.HIJRI_DATE && it.enabled }
-    val showPrayer = settings.widgets.any { it.type == com.example.model.LockWidgetType.PRAYER_TIMES && it.enabled }
-    val footerParts = buildList {
-      if (showHijri) add(hijri)
-      if (showPrayer) add("${schedule.nextPrayer.nameTr} ${schedule.nextPrayer.formattedTime}")
-    }
+  private fun drawSunHorizonGlyph(
+    canvas: Canvas,
+    cx: Float,
+    cy: Float,
+    r: Float,
+    paint: Paint,
+  ) {
+    canvas.drawCircle(cx, cy, r * 0.55f, paint)
+    canvas.drawLine(cx - r, cy + r * 0.72f, cx + r, cy + r * 0.72f, paint)
+    canvas.drawLine(cx, cy - r * 1.05f, cx, cy - r * 0.75f, paint)
+  }
 
-    var contentHeight = innerPad * 2
-    if (settings.showSurahBadge) contentHeight += badgePaint.textSize * 2.0f
-    if (arabicLayout != null) contentHeight += arabicLayout.height + width * 0.03f
-    if (turkishLayout != null) contentHeight += turkishLayout.height + width * 0.02f
-    if (footerParts.isNotEmpty()) contentHeight += metaPaint.textSize * 2.2f
-
-    // Position Ayet card directly beneath the phone's system clock & notification icons
-    val cardTop = (height * 0.335f).coerceAtMost(height - contentHeight - height * 0.14f)
-    val cardBottom = cardTop + contentHeight
-    val cornerRadius = width * 0.045f
-
-    val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardBgColor }
-    val cardStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = cardBorderColor
-      style = Paint.Style.STROKE
-      strokeWidth = width * 0.0022f
-    }
-    canvas.drawRoundRect(marginH, cardTop, width - marginH, cardBottom, cornerRadius, cornerRadius, cardFill)
-    canvas.drawRoundRect(marginH, cardTop, width - marginH, cardBottom, cornerRadius, cornerRadius, cardStroke)
-
-    var cursorY = cardTop + innerPad
-    val textLeft = marginH + innerPad
-
-    if (settings.showSurahBadge) {
-      val badge = verse.reference.uppercase()
-      canvas.drawText(badge, textLeft, cursorY + badgePaint.textSize, badgePaint)
-      cursorY += badgePaint.textSize * 2.0f
-    }
-
-    if (arabicLayout != null) {
-      canvas.save()
-      canvas.translate(textLeft, cursorY)
-      arabicLayout.draw(canvas)
-      canvas.restore()
-      cursorY += arabicLayout.height + width * 0.03f
-    }
-
-    if (turkishLayout != null) {
-      canvas.save()
-      canvas.translate(textLeft, cursorY)
-      turkishLayout.draw(canvas)
-      canvas.restore()
-      cursorY += turkishLayout.height + width * 0.02f
-    }
-
-    if (footerParts.isNotEmpty()) {
-      canvas.drawText(footerParts.joinToString("  •  "), textLeft, cursorY + metaPaint.textSize, metaPaint)
-    }
+  private fun drawCrescentGlyph(
+    canvas: Canvas,
+    cx: Float,
+    cy: Float,
+    r: Float,
+    paint: Paint,
+  ) {
+    canvas.drawArc(
+      cx - r,
+      cy - r,
+      cx + r,
+      cy + r,
+      -55f,
+      235f,
+      false,
+      paint,
+    )
   }
 
   private fun loadBitmapFromUri(context: Context, uriString: String): Bitmap? {

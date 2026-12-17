@@ -18,7 +18,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
       CoroutineScope(Dispatchers.IO).launch {
         try {
           val settings = SettingsDataStore(context).currentSettings()
-          if (settings.isLockScreenEnabled) {
+          if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper) {
             LockScreenService.start(context)
           }
         } finally {

@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,9 +57,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.ClockFontStyle
 import com.example.model.LockScreenSettings
 import com.example.model.LockThemeStyle
@@ -149,6 +153,14 @@ fun WidgetCustomizerScreen(
                     .background(Brush.verticalGradient(palette.gradientColors)),
                   contentAlignment = Alignment.Center,
                 ) {
+                  if (style == LockThemeStyle.MOSQUE_TWILIGHT) {
+                    Image(
+                      painter = painterResource(id = R.drawable.lock_mosque_dusk),
+                      contentDescription = style.titleTr,
+                      contentScale = ContentScale.Crop,
+                      modifier = Modifier.fillMaxSize(),
+                    )
+                  }
                   if (style == LockThemeStyle.CUSTOM_PHOTO) {
                     Icon(
                       imageVector = Icons.Outlined.Image,
@@ -160,7 +172,7 @@ fun WidgetCustomizerScreen(
                       modifier = Modifier
                         .size(26.dp)
                         .clip(CircleShape)
-                        .background(palette.accentColor),
+                        .background(Color.White),
                       contentAlignment = Alignment.Center,
                     ) {
                       Icon(

@@ -55,7 +55,7 @@ class SettingsDataStore(private val context: Context) {
   }
 
   companion object {
-    private const val CURRENT_WIDGET_SCHEMA = 3
+    private const val CURRENT_WIDGET_SCHEMA = 4
     private const val MAX_RECENT_VERSES = 24
   }
 
@@ -148,13 +148,22 @@ class SettingsDataStore(private val context: Context) {
   }
 
   private fun mapPrefs(prefs: Preferences): LockScreenSettings {
-    val theme = prefs[Keys.THEME_STYLE]?.let { name ->
-      LockThemeStyle.entries.firstOrNull { it.name == name }
-    } ?: LockThemeStyle.MEDINA_EMERALD
+    val schemaVersion = prefs[Keys.WIDGET_SCHEMA_VERSION] ?: 1
+    val theme = if (schemaVersion < CURRENT_WIDGET_SCHEMA) {
+      LockThemeStyle.MOSQUE_TWILIGHT
+    } else {
+      prefs[Keys.THEME_STYLE]?.let { name ->
+        LockThemeStyle.entries.firstOrNull { it.name == name }
+      } ?: LockThemeStyle.MOSQUE_TWILIGHT
+    }
 
-    val clockFont = prefs[Keys.CLOCK_FONT_STYLE]?.let { name ->
-      ClockFontStyle.entries.firstOrNull { it.name == name }
-    } ?: ClockFontStyle.EDITORIAL_SERIF
+    val clockFont = if (schemaVersion < CURRENT_WIDGET_SCHEMA) {
+      ClockFontStyle.MODERN_SANS
+    } else {
+      prefs[Keys.CLOCK_FONT_STYLE]?.let { name ->
+        ClockFontStyle.entries.firstOrNull { it.name == name }
+      } ?: ClockFontStyle.MODERN_SANS
+    }
 
     val changeMode = prefs[Keys.VERSE_CHANGE_MODE]?.let { name ->
       VerseChangeMode.entries.firstOrNull { it.name == name }
@@ -168,7 +177,6 @@ class SettingsDataStore(private val context: Context) {
     val favIds = prefs[Keys.FAVORITE_VERSE_IDS]?.mapNotNull { it.toIntOrNull() }?.toSet()
       ?: setOf(1, 3)
 
-    val schemaVersion = prefs[Keys.WIDGET_SCHEMA_VERSION] ?: 1
     val widgets = if (schemaVersion < CURRENT_WIDGET_SCHEMA) {
       LockWidgetConfig.defaults()
     } else {
@@ -184,16 +192,21 @@ class SettingsDataStore(private val context: Context) {
     } else {
       prefs[Keys.AUTO_UPDATE_LOCK_WALLPAPER] ?: true
     }
+    val resolvedShowArabic = if (schemaVersion < CURRENT_WIDGET_SCHEMA) {
+      false
+    } else {
+      prefs[Keys.SHOW_ARABIC] ?: false
+    }
 
     return LockScreenSettings(
       isLockScreenEnabled = resolvedLockOverlay,
       autoUpdateSystemLockWallpaper = resolvedAutoWallpaper,
       themeStyle = theme,
       customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI],
-      wallpaperDimAlpha = prefs[Keys.WALLPAPER_DIM_ALPHA] ?: 0.45f,
+      wallpaperDimAlpha = prefs[Keys.WALLPAPER_DIM_ALPHA] ?: 0.35f,
       clockFontStyle = clockFont,
       clockSizeScale = prefs[Keys.CLOCK_SIZE_SCALE] ?: 1.0f,
-      showArabicText = prefs[Keys.SHOW_ARABIC] ?: true,
+      showArabicText = resolvedShowArabic,
       showTurkishMeal = prefs[Keys.SHOW_TURKISH] ?: true,
       showSurahBadge = prefs[Keys.SHOW_SURAH_BADGE] ?: true,
       verseChangeMode = changeMode,

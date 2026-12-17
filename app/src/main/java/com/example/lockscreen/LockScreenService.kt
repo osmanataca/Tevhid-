@@ -1,5 +1,6 @@
 package com.example.lockscreen
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,6 +13,8 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -25,55 +28,87 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class LockScreenService : Service() {
 
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private val advanceMutex = Mutex()
   private lateinit var settingsStore: SettingsDataStore
 
   @Volatile
-  private var lastOffAdvanceMs: Long = 0L
+  private var lastScreenOffAdvanceElapsedMs: Long = 0L
 
   private val screenStateReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       when (intent.action) {
         Intent.ACTION_SCREEN_OFF -> {
-          lastOffAdvanceMs = System.currentTimeMillis()
+          val pendingResult = goAsync()
+          val wakeLock = acquireShortWakeLock()
           serviceScope.launch {
-            settingsStore.advanceVerseOnLockEvent()
-            val updated = settingsStore.currentSettings()
-            val verse = VerseRepository.findById(updated.currentVerseId)
+            try {
+              advanceMutex.withLock {
+                val nowElapsed = SystemClock.elapsedRealtime()
+                if (nowElapsed - lastScreenOffAdvanceElapsedMs >= 900L) {
+                  lastScreenOffAdvanceElapsedMs = nowElapsed
+                  advanceAndApplyVerse()
+                }
+                val updated = settingsStore.currentSettings()
+                if (updated.isLockScreenEnabled) {
+                  launchLockScreenOverlay()
+                }
+              }
+            } finally {
+              runCatching {
+                if (wakeLock?.isHeld == true) wakeLock.release()
+              }
+              pendingResult.finish()
+            }
+          }
+        }
 
-            if (updated.isLockScreenEnabled || updated.autoUpdateSystemLockWallpaper) {
-              updateNotification("Sıradaki Ayet • ${verse.reference}", verse.turkish)
-              TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
-            }
-            if (updated.autoUpdateSystemLockWallpaper) {
-              LockWallpaperRenderer.applyToSystemLockScreen(this@LockScreenService, updated)
-            }
-            if (updated.isLockScreenEnabled) {
-              launchLockScreenOverlay()
-            }
-          }
-        }
         Intent.ACTION_SCREEN_ON -> {
-          val now = System.currentTimeMillis()
-          val shouldFallbackAdvance = now - lastOffAdvanceMs > 3_000L && lastOffAdvanceMs == 0L
           serviceScope.launch {
-            if (shouldFallbackAdvance) {
-              settingsStore.advanceVerseOnLockEvent()
-            }
             val updated = settingsStore.currentSettings()
             if (updated.isLockScreenEnabled) {
               launchLockScreenOverlay()
             }
           }
         }
+
         Intent.ACTION_USER_PRESENT -> {
-          lastOffAdvanceMs = 0L
+          // Keep home-screen widgets fresh after unlock
+          serviceScope.launch {
+            TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
+          }
         }
       }
     }
+  }
+
+  private suspend fun advanceAndApplyVerse() {
+    settingsStore.advanceVerseOnLockEvent()
+    val updated = settingsStore.currentSettings()
+    val verse = VerseRepository.findById(updated.currentVerseId)
+
+    if (updated.isLockScreenEnabled || updated.autoUpdateSystemLockWallpaper) {
+      updateNotification("Sıradaki Ayet • ${verse.reference}", verse.turkish)
+      TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
+    }
+    if (updated.autoUpdateSystemLockWallpaper) {
+      LockWallpaperRenderer.applyToSystemLockScreen(this@LockScreenService, updated)
+    }
+  }
+
+  private fun acquireShortWakeLock(): PowerManager.WakeLock? {
+    return runCatching {
+      val pm = getSystemService(PowerManager::class.java)
+      pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tevhid:LockWallpaperWakeLock").apply {
+        setReferenceCounted(false)
+        acquire(6_000L)
+      }
+    }.getOrNull()
   }
 
   override fun onCreate() {
@@ -123,11 +158,46 @@ class LockScreenService : Service() {
         stopSelf()
       } else {
         val verse = VerseRepository.findById(settings.currentVerseId)
-        updateNotification("Sıradaki Ayet • ${verse.reference}", verse.turkish)
+        updateNotification("Kilit Ekranında • ${verse.reference}", verse.turkish)
       }
     }
 
     return START_STICKY
+  }
+
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    super.onTaskRemoved(rootIntent)
+    serviceScope.launch {
+      val settings = settingsStore.currentSettings()
+      if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper) {
+        scheduleServiceRestart()
+      }
+    }
+  }
+
+  private fun scheduleServiceRestart() {
+    val restartIntent = Intent(applicationContext, LockScreenService::class.java)
+    val pending = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      PendingIntent.getForegroundService(
+        applicationContext,
+        7010,
+        restartIntent,
+        PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+      )
+    } else {
+      PendingIntent.getService(
+        applicationContext,
+        7010,
+        restartIntent,
+        PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+      )
+    }
+    val alarmManager = getSystemService(AlarmManager::class.java)
+    alarmManager.set(
+      AlarmManager.ELAPSED_REALTIME_WAKEUP,
+      SystemClock.elapsedRealtime() + 1_200L,
+      pending,
+    )
   }
 
   override fun onDestroy() {
@@ -190,23 +260,12 @@ class LockScreenService : Service() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    val previewLockIntent = Intent(this, LockScreenActivity::class.java).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    }
-    val previewLockPending = PendingIntent.getActivity(
-      this,
-      201,
-      previewLockIntent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
     return NotificationCompat.Builder(this, CHANNEL_SERVICE)
       .setSmallIcon(R.drawable.ic_launcher_foreground)
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(NotificationCompat.BigTextStyle().bigText(body))
       .setContentIntent(openAppPending)
-      .addAction(0, "Kilit Ekranını Aç", previewLockPending)
       .setOngoing(true)
       .setSilent(true)
       .setPriority(NotificationCompat.PRIORITY_LOW)
