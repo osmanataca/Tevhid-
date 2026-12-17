@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.PrayerTimeCalculator
 import com.example.data.VerseRepository
+import com.example.model.EzanSourceOption
 import com.example.model.LockScreenSettings
 import com.example.model.LockThemeStyle
 import com.example.model.LockWidgetType
@@ -33,6 +34,20 @@ class ExampleUnitTest {
     assertEquals(LockThemeStyle.MOSQUE_TWILIGHT, defaults.themeStyle)
     val enabledTypes = defaults.widgets.filter { it.enabled }.map { it.type }.toSet()
     assertEquals(setOf(LockWidgetType.AYET_CARD, LockWidgetType.PRAYER_TIMES), enabledTypes)
+  }
+
+  @Test
+  fun mosqueThemesAndEzanOptions_preserveAllRequestedSources() {
+    val themeNames = LockThemeStyle.entries.map { it.titleTr }.toSet()
+    assertTrue("Tarihi Camii" in themeNames)
+    assertTrue("Bursa Ulu Camii" in themeNames)
+    assertTrue("Medine" in themeNames)
+    assertTrue("Mekke" in themeNames)
+
+    val ayasofyaOption = EzanSourceOption.FATIH_KOCA_AYASOFYA
+    assertEquals("http://www.youtube.com/watch?v=HlWPAUqqYTs", ayasofyaOption.youtubeUrl)
+    assertTrue(EzanSourceOption.LOCAL_MP3 in EzanSourceOption.entries)
+    assertTrue(EzanSourceOption.EXTERNAL_AUDIO_URL in EzanSourceOption.entries)
   }
 
   @Test

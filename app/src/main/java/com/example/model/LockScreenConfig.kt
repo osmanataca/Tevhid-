@@ -5,12 +5,40 @@ enum class LockThemeStyle(
   val subtitleTr: String,
   val isLightSurface: Boolean,
 ) {
-  MOSQUE_TWILIGHT("Sultanahmet Akşamı", "Akşam göğü & cami silüeti", false),
-  MEDINA_EMERALD("Medine Zümrütü", "Derin yeşil & altın varak", false),
-  KAABA_OBSIDIAN("Gece Siyahı", "Kâbe örtüsü & sıcak kehribar", false),
-  FAJR_DAWN("Fecir Vakti", "Sabah mavisi & gümüş parıltı", false),
+  MOSQUE_TWILIGHT("Tarihi Camii", "Sultanahmet akşamı & gökyüzü", false),
+  BURSA_ULU_CAMII("Bursa Ulu Camii", "Bursa Ulu Camii akşam ışıkları", false),
+  MEDINA_EMERALD("Medine", "Mescid-i Nebevî & Kubbe-i Hadrâ", false),
+  KAABA_OBSIDIAN("Mekke", "Kâbe-i Muazzama & Mescid-i Haram", false),
+  FAJR_DAWN("Fecir Vakti", "Sabah mavisi renk geçişi", false),
   ANDALUS_PARCHMENT("Endülüs Parşömeni", "Fildişi kağıt & mürekkep", true),
   CUSTOM_PHOTO("Özel Fotoğraf", "Galeriden seçtiğin arka plan", false),
+}
+
+enum class EzanSourceOption(
+  val titleTr: String,
+  val subtitleTr: String,
+  val youtubeUrl: String?,
+) {
+  FATIH_KOCA_AYASOFYA(
+    titleTr = "Ayasofya Ezanı (Fatih Koca)",
+    subtitleTr = "Fatih Koca icrası ve YouTube referans kaydı",
+    youtubeUrl = "http://www.youtube.com/watch?v=HlWPAUqqYTs",
+  ),
+  ISTANBUL_MAKAM(
+    titleTr = "İstanbul Makam Ezanı",
+    subtitleTr = "Geleneksel makamda dahili ezan sesi",
+    youtubeUrl = null,
+  ),
+  LOCAL_MP3(
+    titleTr = "Yerel Ses Dosyası (.mp3)",
+    subtitleTr = "Cihazından seçtiğin kendi .mp3 kaydın",
+    youtubeUrl = null,
+  ),
+  EXTERNAL_AUDIO_URL(
+    titleTr = "Harici Ses Bağlantısı (.mp3)",
+    subtitleTr = "Doğrudan .mp3 ses dosyası bağlantısı",
+    youtubeUrl = null,
+  ),
 }
 
 enum class ClockFontStyle(val titleTr: String) {
@@ -21,7 +49,7 @@ enum class ClockFontStyle(val titleTr: String) {
 }
 
 enum class VerseChangeMode(val titleTr: String, val subtitleTr: String) {
-  EVERY_UNLOCK("Her Ekran Kapanışında", "Ekran her kapandığında yeni bir ayet"),
+  EVERY_UNLOCK("Her Ekran Kapanışında", "Ekran her kapanıp açıldığında yeni bir ayet"),
   DAILY("Günde Bir Kez", "Tüm gün aynı ayet üzerinde tefekkür"),
   TAP_ONLY("Dokununca Değiştir", "Yalnızca ayet alanına dokununca değişir"),
 }
@@ -67,9 +95,9 @@ data class TurkishCity(
   companion object {
     val presets: List<TurkishCity> = listOf(
       TurkishCity("istanbul", "İstanbul", 41.0082, 28.9784, 3.0),
+      TurkishCity("bursa", "Bursa", 40.1885, 29.0610, 3.0),
       TurkishCity("ankara", "Ankara", 39.9334, 32.8597, 3.0),
       TurkishCity("izmir", "İzmir", 38.4237, 27.1428, 3.0),
-      TurkishCity("bursa", "Bursa", 40.1885, 29.0610, 3.0),
       TurkishCity("konya", "Konya", 37.8746, 32.4932, 3.0),
       TurkishCity("antalya", "Antalya", 36.8969, 30.7133, 3.0),
       TurkishCity("trabzon", "Trabzon", 41.0027, 39.7168, 3.0),
@@ -106,6 +134,12 @@ data class LockScreenSettings(
   val widgets: List<LockWidgetConfig> = LockWidgetConfig.defaults(),
   val unlockCount: Int = 0,
   val lastDailyVerseEpochDay: Long = 0L,
+  val autoPlayEzanAtPrayerTime: Boolean = true,
+  val ezanSourceOption: EzanSourceOption = EzanSourceOption.FATIH_KOCA_AYASOFYA,
+  val ezanVolume: Float = 0.85f,
+  val customEzanMp3Path: String? = null,
+  val customEzanFileName: String? = null,
+  val externalEzanUrl: String = "",
 ) {
   companion object {
     val zikirPhrases: List<String> = listOf(

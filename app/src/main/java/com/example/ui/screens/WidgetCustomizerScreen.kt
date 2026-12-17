@@ -153,9 +153,16 @@ fun WidgetCustomizerScreen(
                     .background(Brush.verticalGradient(palette.gradientColors)),
                   contentAlignment = Alignment.Center,
                 ) {
-                  if (style == LockThemeStyle.MOSQUE_TWILIGHT) {
+                  val thumbRes = when (style) {
+                    LockThemeStyle.MOSQUE_TWILIGHT -> R.drawable.lock_mosque_dusk
+                    LockThemeStyle.BURSA_ULU_CAMII -> R.drawable.img_bursa_ulu_camii
+                    LockThemeStyle.MEDINA_EMERALD -> R.drawable.img_medine_mescid
+                    LockThemeStyle.KAABA_OBSIDIAN -> R.drawable.img_mekke_kabe
+                    else -> null
+                  }
+                  if (thumbRes != null) {
                     Image(
-                      painter = painterResource(id = R.drawable.lock_mosque_dusk),
+                      painter = painterResource(id = thumbRes),
                       contentDescription = style.titleTr,
                       contentScale = ContentScale.Crop,
                       modifier = Modifier.fillMaxSize(),

@@ -28,12 +28,19 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -75,7 +82,7 @@ class MainActivity : ComponentActivity() {
     // Ensure foreground lock screen service is running and apply initial lock wallpaper if enabled
     lifecycleScope.launch {
       val settings = SettingsDataStore(this@MainActivity).currentSettings()
-      if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper) {
+      if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper || settings.autoPlayEzanAtPrayerTime) {
         LockScreenService.start(this@MainActivity)
       }
       if (settings.autoUpdateSystemLockWallpaper) {
@@ -88,6 +95,27 @@ class MainActivity : ComponentActivity() {
     setContent {
       val viewModel: TevhidViewModel = viewModel()
       val settings by viewModel.settings.collectAsStateWithLifecycle()
+      val lifecycleOwner = LocalLifecycleOwner.current
+      var wasInBackground by remember { mutableStateOf(false) }
+
+      DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+          when (event) {
+            Lifecycle.Event.ON_STOP -> {
+              wasInBackground = true
+            }
+            Lifecycle.Event.ON_START -> {
+              if (wasInBackground) {
+                wasInBackground = false
+                viewModel.onAppVisibilityRegained()
+              }
+            }
+            else -> Unit
+          }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+      }
 
       TevhidTheme(darkTheme = !settings.themeStyle.isLightSurface) {
         TevhidAppShell(

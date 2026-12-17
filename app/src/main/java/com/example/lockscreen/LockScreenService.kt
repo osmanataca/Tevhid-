@@ -20,9 +20,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.audio.EzanPlayerManager
+import com.example.data.PrayerTimeCalculator
 import com.example.data.SettingsDataStore
 import com.example.data.VerseRepository
 import com.example.widget.TevhidAppWidgetProvider
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +44,9 @@ class LockScreenService : Service() {
 
   @Volatile
   private var lastScreenOffAdvanceElapsedMs: Long = 0L
+
+  @Volatile
+  private var lastTriggeredEzanKey: String? = null
 
   private val screenStateReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -83,8 +91,45 @@ class LockScreenService : Service() {
             TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
           }
         }
+
+        Intent.ACTION_TIME_TICK -> {
+          val pendingResult = goAsync()
+          serviceScope.launch {
+            try {
+              checkAndPlayPrayerEzanIfEntered()
+            } finally {
+              pendingResult.finish()
+            }
+          }
+        }
       }
     }
+  }
+
+  private suspend fun checkAndPlayPrayerEzanIfEntered() {
+    val settings = settingsStore.currentSettings()
+    if (!settings.autoPlayEzanAtPrayerTime) return
+
+    val now = Calendar.getInstance()
+    val schedule = PrayerTimeCalculator.calculate(settings.selectedCity, now)
+    val nowHHMM = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now.time)
+    val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now.time)
+
+    val matchingPrayer = schedule.entries.firstOrNull { entry ->
+      entry.nameTr != "Güneş" && entry.formattedTime == nowHHMM
+    } ?: return
+
+    val dedupeKey = "$dayKey-${matchingPrayer.nameTr}-$nowHHMM"
+    if (lastTriggeredEzanKey == dedupeKey) return
+    lastTriggeredEzanKey = dedupeKey
+
+    showEzanNotification(matchingPrayer.nameTr)
+    EzanPlayerManager.playEzan(
+      context = applicationContext,
+      settings = settings,
+      prayerName = matchingPrayer.nameTr,
+      onStopComplete = { dismissEzanNotification() },
+    )
   }
 
   private suspend fun advanceAndApplyVerse() {
@@ -120,6 +165,7 @@ class LockScreenService : Service() {
       addAction(Intent.ACTION_SCREEN_OFF)
       addAction(Intent.ACTION_SCREEN_ON)
       addAction(Intent.ACTION_USER_PRESENT)
+      addAction(Intent.ACTION_TIME_TICK)
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       registerReceiver(screenStateReceiver, filter, RECEIVER_NOT_EXPORTED)
@@ -130,10 +176,19 @@ class LockScreenService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    if (intent?.action == ACTION_STOP) {
-      stopForeground(STOP_FOREGROUND_REMOVE)
-      stopSelf()
-      return START_NOT_STICKY
+    when (intent?.action) {
+      ACTION_STOP_EZAN -> {
+        EzanPlayerManager.stop()
+        dismissEzanNotification()
+        return START_STICKY
+      }
+      ACTION_STOP -> {
+        EzanPlayerManager.stop()
+        dismissEzanNotification()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        return START_NOT_STICKY
+      }
     }
 
     val initialNotification = buildPersistentNotification(
@@ -153,7 +208,7 @@ class LockScreenService : Service() {
 
     serviceScope.launch {
       val settings = settingsStore.currentSettings()
-      if (!settings.isLockScreenEnabled && !settings.autoUpdateSystemLockWallpaper) {
+      if (!settings.isLockScreenEnabled && !settings.autoUpdateSystemLockWallpaper && !settings.autoPlayEzanAtPrayerTime) {
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
       } else {
@@ -169,7 +224,7 @@ class LockScreenService : Service() {
     super.onTaskRemoved(rootIntent)
     serviceScope.launch {
       val settings = settingsStore.currentSettings()
-      if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper) {
+      if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper || settings.autoPlayEzanAtPrayerTime) {
         scheduleServiceRestart()
       }
     }
@@ -251,6 +306,43 @@ class LockScreenService : Service() {
     manager.notify(NOTIFICATION_ID, buildPersistentNotification(title, body))
   }
 
+  private fun showEzanNotification(prayerName: String) {
+    val openAppPending = PendingIntent.getActivity(
+      this,
+      201,
+      Intent(this, MainActivity::class.java),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    val stopEzanIntent = Intent(this, LockScreenService::class.java).apply {
+      action = ACTION_STOP_EZAN
+    }
+    val stopPending = PendingIntent.getService(
+      this,
+      203,
+      stopEzanIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    val notification = NotificationCompat.Builder(this, CHANNEL_SERVICE)
+      .setSmallIcon(R.drawable.ic_launcher_foreground)
+      .setContentTitle("Ezan Okunuyor")
+      .setContentText("$prayerName Vakti")
+      .setContentIntent(openAppPending)
+      .addAction(0, "Durdur / Sesi Kapat", stopPending)
+      .setOngoing(true)
+      .setSilent(true)
+      .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .build()
+
+    val manager = getSystemService(NotificationManager::class.java)
+    runCatching { manager.notify(EZAN_NOTIFICATION_ID, notification) }
+  }
+
+  private fun dismissEzanNotification() {
+    val manager = getSystemService(NotificationManager::class.java)
+    runCatching { manager.cancel(EZAN_NOTIFICATION_ID) }
+  }
+
   private fun buildPersistentNotification(title: String, body: String): Notification {
     val openAppIntent = Intent(this, MainActivity::class.java)
     val openAppPending = PendingIntent.getActivity(
@@ -302,7 +394,9 @@ class LockScreenService : Service() {
     private const val CHANNEL_LOCK_WAKE = "tevhid_lock_wake"
     private const val NOTIFICATION_ID = 7001
     private const val FULL_SCREEN_NOTIFICATION_ID = 7002
+    private const val EZAN_NOTIFICATION_ID = 7003
     private const val ACTION_STOP = "com.example.lockscreen.STOP"
+    private const val ACTION_STOP_EZAN = "com.example.lockscreen.STOP_EZAN"
 
     fun start(context: Context) {
       val intent = Intent(context, LockScreenService::class.java)

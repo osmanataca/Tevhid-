@@ -128,22 +128,31 @@ fun paletteForTheme(style: LockThemeStyle): LockPalette = when (style) {
     cardBorder = Color(0x45FFFFFF),
     ornamentColor = Color(0x1EFFFFFF),
   )
+  LockThemeStyle.BURSA_ULU_CAMII -> LockPalette(
+    gradientColors = listOf(Color(0xFF0B3769), Color(0xFF164A84), Color(0xFF192638)),
+    primaryText = Color(0xFFFFFFFF),
+    secondaryText = Color(0xFFEBF2FA),
+    accentColor = Color(0xFFFFFFFF),
+    cardBg = Color(0x36081D3B),
+    cardBorder = Color(0x45FFFFFF),
+    ornamentColor = Color(0x1EFFFFFF),
+  )
   LockThemeStyle.MEDINA_EMERALD -> LockPalette(
-    gradientColors = listOf(Color(0xFF0E3227), Color(0xFF071B15), Color(0xFF040E0B)),
-    primaryText = Color(0xFFF6F2E9),
-    secondaryText = Color(0xFFBDD0C7),
-    accentColor = Color(0xFFE7C46D),
+    gradientColors = listOf(Color(0xFF0E396D), Color(0xFF0D2E42), Color(0xFF071B15)),
+    primaryText = Color(0xFFFFFFFF),
+    secondaryText = Color(0xFFE9F4EE),
+    accentColor = Color(0xFFFFFFFF),
     cardBg = Color(0x3314382C),
-    cardBorder = Color(0x4DE7C46D),
+    cardBorder = Color(0x4DFFFFFF),
     ornamentColor = Color(0x1EE7C46D),
   )
   LockThemeStyle.KAABA_OBSIDIAN -> LockPalette(
-    gradientColors = listOf(Color(0xFF1A171C), Color(0xFF0C0B0E), Color(0xFF050506)),
-    primaryText = Color(0xFFF8F4EC),
-    secondaryText = Color(0xFFC8BEB0),
-    accentColor = Color(0xFFF0C665),
+    gradientColors = listOf(Color(0xFF091D3C), Color(0xFF121824), Color(0xFF050506)),
+    primaryText = Color(0xFFFFFFFF),
+    secondaryText = Color(0xFFF3EFE6),
+    accentColor = Color(0xFFFFFFFF),
     cardBg = Color(0x38201D24),
-    cardBorder = Color(0x52F0C665),
+    cardBorder = Color(0x52FFFFFF),
     ornamentColor = Color(0x1CF0C665),
   )
   LockThemeStyle.FAJR_DAWN -> LockPalette(
@@ -596,11 +605,19 @@ private fun LockBackgroundLayer(
   settings: LockScreenSettings,
   palette: LockPalette,
 ) {
+  val mosqueDrawableRes = when (settings.themeStyle) {
+    LockThemeStyle.MOSQUE_TWILIGHT -> R.drawable.lock_mosque_dusk
+    LockThemeStyle.BURSA_ULU_CAMII -> R.drawable.img_bursa_ulu_camii
+    LockThemeStyle.MEDINA_EMERALD -> R.drawable.img_medine_mescid
+    LockThemeStyle.KAABA_OBSIDIAN -> R.drawable.img_mekke_kabe
+    else -> null
+  }
+
   Box(modifier = Modifier.fillMaxSize()) {
-    if (settings.themeStyle == LockThemeStyle.MOSQUE_TWILIGHT) {
+    if (mosqueDrawableRes != null) {
       Image(
-        painter = painterResource(id = R.drawable.lock_mosque_dusk),
-        contentDescription = "Sultanahmet akşamı arka planı",
+        painter = painterResource(id = mosqueDrawableRes),
+        contentDescription = settings.themeStyle.titleTr,
         contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize(),
       )

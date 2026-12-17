@@ -57,8 +57,16 @@ object LockWallpaperRenderer {
     height: Int,
     settings: LockScreenSettings,
   ) {
-    if (settings.themeStyle == LockThemeStyle.MOSQUE_TWILIGHT) {
-      val mosqueBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.lock_mosque_dusk)
+    val mosqueDrawableId = when (settings.themeStyle) {
+      LockThemeStyle.MOSQUE_TWILIGHT -> R.drawable.lock_mosque_dusk
+      LockThemeStyle.BURSA_ULU_CAMII -> R.drawable.img_bursa_ulu_camii
+      LockThemeStyle.MEDINA_EMERALD -> R.drawable.img_medine_mescid
+      LockThemeStyle.KAABA_OBSIDIAN -> R.drawable.img_mekke_kabe
+      else -> null
+    }
+
+    if (mosqueDrawableId != null) {
+      val mosqueBitmap = BitmapFactory.decodeResource(context.resources, mosqueDrawableId)
       if (mosqueBitmap != null) {
         drawCoverBitmap(canvas, mosqueBitmap, width, height)
         mosqueBitmap.recycle()
@@ -96,6 +104,7 @@ object LockWallpaperRenderer {
 
     val (topColor, midColor, bottomColor, ornamentHex) = when (settings.themeStyle) {
       LockThemeStyle.MOSQUE_TWILIGHT,
+      LockThemeStyle.BURSA_ULU_CAMII,
       LockThemeStyle.FAJR_DAWN -> Quad("#0E3B75", "#19538D", "#09182E", "#1CFFFFFF")
       LockThemeStyle.MEDINA_EMERALD -> Quad("#0E3227", "#071B15", "#040E0B", "#22E7C46D")
       LockThemeStyle.KAABA_OBSIDIAN -> Quad("#1A171C", "#0C0B0E", "#050506", "#22F0C665")
@@ -154,7 +163,10 @@ object LockWallpaperRenderer {
     val secondaryColor = if (isLight) "#44544C".toColorInt() else "#E9F1FB".toColorInt()
     val accentColor = when {
       isLight -> "#1B644A".toColorInt()
-      settings.themeStyle == LockThemeStyle.MOSQUE_TWILIGHT -> "#FFFFFF".toColorInt()
+      settings.themeStyle == LockThemeStyle.MOSQUE_TWILIGHT ||
+        settings.themeStyle == LockThemeStyle.BURSA_ULU_CAMII ||
+        settings.themeStyle == LockThemeStyle.MEDINA_EMERALD ||
+        settings.themeStyle == LockThemeStyle.KAABA_OBSIDIAN -> "#FFFFFF".toColorInt()
       settings.themeStyle == LockThemeStyle.FAJR_DAWN -> "#A8EAE0".toColorInt()
       else -> "#F7E3A3".toColorInt()
     }

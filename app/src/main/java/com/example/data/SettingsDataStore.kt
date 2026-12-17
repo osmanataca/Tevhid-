@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.ClockFontStyle
+import com.example.model.EzanSourceOption
 import com.example.model.LockScreenSettings
 import com.example.model.LockThemeStyle
 import com.example.model.LockWidgetConfig
@@ -52,6 +53,12 @@ class SettingsDataStore(private val context: Context) {
     val RECENT_VERSE_IDS = stringPreferencesKey("recent_verse_ids")
     val UNLOCK_COUNT = intPreferencesKey("unlock_count")
     val LAST_DAILY_EPOCH_DAY = longPreferencesKey("last_daily_epoch_day")
+    val AUTO_PLAY_EZAN = booleanPreferencesKey("auto_play_ezan")
+    val EZAN_SOURCE_OPTION = stringPreferencesKey("ezan_source_option")
+    val EZAN_VOLUME = floatPreferencesKey("ezan_volume")
+    val CUSTOM_EZAN_MP3_PATH = stringPreferencesKey("custom_ezan_mp3_path")
+    val CUSTOM_EZAN_FILE_NAME = stringPreferencesKey("custom_ezan_file_name")
+    val EXTERNAL_EZAN_URL = stringPreferencesKey("external_ezan_url")
   }
 
   companion object {
@@ -100,6 +107,20 @@ class SettingsDataStore(private val context: Context) {
       prefs[Keys.WIDGET_SCHEMA_VERSION] = CURRENT_WIDGET_SCHEMA
       prefs[Keys.UNLOCK_COUNT] = next.unlockCount
       prefs[Keys.LAST_DAILY_EPOCH_DAY] = next.lastDailyVerseEpochDay
+      prefs[Keys.AUTO_PLAY_EZAN] = next.autoPlayEzanAtPrayerTime
+      prefs[Keys.EZAN_SOURCE_OPTION] = next.ezanSourceOption.name
+      prefs[Keys.EZAN_VOLUME] = next.ezanVolume
+      if (next.customEzanMp3Path != null) {
+        prefs[Keys.CUSTOM_EZAN_MP3_PATH] = next.customEzanMp3Path
+      } else {
+        prefs.remove(Keys.CUSTOM_EZAN_MP3_PATH)
+      }
+      if (next.customEzanFileName != null) {
+        prefs[Keys.CUSTOM_EZAN_FILE_NAME] = next.customEzanFileName
+      } else {
+        prefs.remove(Keys.CUSTOM_EZAN_FILE_NAME)
+      }
+      prefs[Keys.EXTERNAL_EZAN_URL] = next.externalEzanUrl
     }
   }
 
@@ -198,6 +219,10 @@ class SettingsDataStore(private val context: Context) {
       prefs[Keys.SHOW_ARABIC] ?: false
     }
 
+    val ezanSource = prefs[Keys.EZAN_SOURCE_OPTION]?.let { name ->
+      EzanSourceOption.entries.firstOrNull { it.name == name }
+    } ?: EzanSourceOption.FATIH_KOCA_AYASOFYA
+
     return LockScreenSettings(
       isLockScreenEnabled = resolvedLockOverlay,
       autoUpdateSystemLockWallpaper = resolvedAutoWallpaper,
@@ -222,6 +247,12 @@ class SettingsDataStore(private val context: Context) {
       widgets = widgets,
       unlockCount = prefs[Keys.UNLOCK_COUNT] ?: 0,
       lastDailyVerseEpochDay = prefs[Keys.LAST_DAILY_EPOCH_DAY] ?: 0L,
+      autoPlayEzanAtPrayerTime = prefs[Keys.AUTO_PLAY_EZAN] ?: true,
+      ezanSourceOption = ezanSource,
+      ezanVolume = (prefs[Keys.EZAN_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
+      customEzanMp3Path = prefs[Keys.CUSTOM_EZAN_MP3_PATH],
+      customEzanFileName = prefs[Keys.CUSTOM_EZAN_FILE_NAME],
+      externalEzanUrl = prefs[Keys.EXTERNAL_EZAN_URL] ?: "",
     )
   }
 

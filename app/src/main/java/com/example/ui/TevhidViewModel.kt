@@ -5,11 +5,15 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.EzanPlaybackState
+import com.example.audio.EzanPlayerManager
+import com.example.data.PrayerTimeCalculator
 import com.example.data.SettingsDataStore
 import com.example.data.VerseRepository
 import com.example.lockscreen.LockScreenService
 import com.example.lockscreen.LockWallpaperRenderer
 import com.example.model.ClockFontStyle
+import com.example.model.EzanSourceOption
 import com.example.model.LockScreenSettings
 import com.example.model.LockThemeStyle
 import com.example.model.LockWidgetConfig
@@ -19,6 +23,7 @@ import com.example.model.VerseCategory
 import com.example.model.VerseChangeMode
 import com.example.widget.TevhidAppWidgetProvider
 import java.io.File
+import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +39,8 @@ class TevhidViewModel(application: Application) : AndroidViewModel(application) 
     started = SharingStarted.WhileSubscribed(5_000),
     initialValue = LockScreenSettings(),
   )
+
+  val ezanState: StateFlow<EzanPlaybackState> = EzanPlayerManager.state
 
   fun setLockScreenEnabled(enabled: Boolean) {
     viewModelScope.launch {
@@ -62,9 +69,27 @@ class TevhidViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  /**
+   * Rotates to a fresh verse whenever the app regains visibility/focus from background,
+   * complementing screen-off broadcast updates.
+   */
+  fun onAppVisibilityRegained() {
+    viewModelScope.launch {
+      val current = store.currentSettings()
+      if (current.verseChangeMode == VerseChangeMode.EVERY_UNLOCK) {
+        store.advanceVerseOnLockEvent()
+        val updated = store.currentSettings()
+        if (updated.autoUpdateSystemLockWallpaper) {
+          LockWallpaperRenderer.applyToSystemLockScreen(getApplication(), updated)
+        }
+        TevhidAppWidgetProvider.requestUpdate(getApplication())
+      }
+    }
+  }
+
   private fun syncServiceState(current: LockScreenSettings) {
     val ctx = getApplication<Application>()
-    if (current.isLockScreenEnabled || current.autoUpdateSystemLockWallpaper) {
+    if (current.isLockScreenEnabled || current.autoUpdateSystemLockWallpaper || current.autoPlayEzanAtPrayerTime) {
       LockScreenService.start(ctx)
     } else {
       LockScreenService.stop(ctx)
@@ -78,7 +103,7 @@ class TevhidViewModel(application: Application) : AndroidViewModel(application) 
   fun setCustomWallpaper(uri: Uri) {
     viewModelScope.launch(Dispatchers.IO) {
       val ctx = getApplication<Application>()
-      val copiedFile = copyUriToInternalFile(ctx, uri)
+      val copiedFile = copyUriToInternalFile(ctx, uri, "wallpapers", "custom_lock_bg.jpg")
       val finalUri = copiedFile?.let { Uri.fromFile(it).toString() } ?: uri.toString()
       store.update {
         it.copy(
@@ -217,6 +242,66 @@ class TevhidViewModel(application: Application) : AndroidViewModel(application) 
     updateAndSyncWidget { it.copy(widgets = LockWidgetConfig.defaults()) }
   }
 
+  fun setAutoPlayEzan(enabled: Boolean) {
+    viewModelScope.launch {
+      store.update { it.copy(autoPlayEzanAtPrayerTime = enabled) }
+      syncServiceState(store.currentSettings())
+    }
+  }
+
+  fun setEzanSourceOption(option: EzanSourceOption) {
+    viewModelScope.launch {
+      store.update { it.copy(ezanSourceOption = option) }
+    }
+  }
+
+  fun setEzanVolume(volume: Float) {
+    val clamped = volume.coerceIn(0f, 1f)
+    EzanPlayerManager.setVolume(clamped)
+    viewModelScope.launch {
+      store.update { it.copy(ezanVolume = clamped) }
+    }
+  }
+
+  fun setCustomEzanMp3(uri: Uri, displayName: String?) {
+    viewModelScope.launch(Dispatchers.IO) {
+      val ctx = getApplication<Application>()
+      val copied = copyUriToInternalFile(ctx, uri, "ezan", "custom_ezan.mp3")
+      if (copied != null) {
+        store.update {
+          it.copy(
+            ezanSourceOption = EzanSourceOption.LOCAL_MP3,
+            customEzanMp3Path = copied.absolutePath,
+            customEzanFileName = displayName ?: "Seçili Ses (.mp3)",
+          )
+        }
+      }
+    }
+  }
+
+  fun setExternalEzanUrl(url: String) {
+    viewModelScope.launch {
+      store.update { it.copy(externalEzanUrl = url) }
+    }
+  }
+
+  fun playTestEzan() {
+    viewModelScope.launch {
+      val current = store.currentSettings()
+      val schedule = PrayerTimeCalculator.calculate(current.selectedCity, Calendar.getInstance())
+      val prayerName = schedule.nextPrayer.nameTr.takeIf { it != "Güneş" } ?: "Öğle"
+      EzanPlayerManager.playEzan(
+        context = getApplication(),
+        settings = current,
+        prayerName = prayerName,
+      )
+    }
+  }
+
+  fun stopEzan() {
+    EzanPlayerManager.stop()
+  }
+
   private fun updateAndSyncWidget(transform: (LockScreenSettings) -> LockScreenSettings) {
     viewModelScope.launch {
       store.update(transform)
@@ -228,10 +313,15 @@ class TevhidViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  private fun copyUriToInternalFile(context: Context, uri: Uri): File? {
+  private fun copyUriToInternalFile(
+    context: Context,
+    uri: Uri,
+    folderName: String,
+    fileName: String,
+  ): File? {
     return runCatching {
-      val dir = File(context.filesDir, "wallpapers").apply { mkdirs() }
-      val dest = File(dir, "custom_lock_bg.jpg")
+      val dir = File(context.filesDir, folderName).apply { mkdirs() }
+      val dest = File(dir, fileName)
       context.contentResolver.openInputStream(uri)?.use { input ->
         dest.outputStream().use { output ->
           input.copyTo(output)
