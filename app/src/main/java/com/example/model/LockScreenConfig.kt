@@ -21,12 +21,12 @@ enum class EzanSourceOption(
 ) {
   FATIH_KOCA_AYASOFYA(
     titleTr = "Ayasofya Ezanı (Fatih Koca)",
-    subtitleTr = "Fatih Koca icrası ve YouTube referans kaydı",
+    subtitleTr = "Dahili ezan kaydı (.mp3) ve YouTube referans bağlantısı",
     youtubeUrl = "http://www.youtube.com/watch?v=HlWPAUqqYTs",
   ),
   ISTANBUL_MAKAM(
-    titleTr = "İstanbul Makam Ezanı",
-    subtitleTr = "Geleneksel makamda dahili ezan sesi",
+    titleTr = "Dahili Ezan Sesi (.mp3)",
+    subtitleTr = "Uygulamaya eklenen çevrimdışı ezan kaydı (.mp3)",
     youtubeUrl = null,
   ),
   LOCAL_MP3(

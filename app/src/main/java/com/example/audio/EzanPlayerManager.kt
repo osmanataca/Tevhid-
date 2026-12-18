@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.os.Build
+import com.example.R
 import com.example.model.EzanSourceOption
 import com.example.model.LockScreenSettings
 import java.io.File
@@ -53,7 +54,7 @@ object EzanPlayerManager {
     prayerName: String,
     onStopComplete: (() -> Unit)? = null,
   ) {
-    stop(onStopComplete)
+    stop()
     currentVolume = settings.ezanVolume.coerceIn(0f, 1f)
     _state.value = EzanPlaybackState(
       isPlaying = true,
@@ -62,21 +63,19 @@ object EzanPlayerManager {
       errorNote = null,
     )
 
+    val appContext = context.applicationContext
     val localMp3 = settings.customEzanMp3Path?.let { path -> File(path).takeIf { it.exists() && it.length() > 0 } }
     val externalUrl = settings.externalEzanUrl.trim()
 
     when {
       settings.ezanSourceOption == EzanSourceOption.LOCAL_MP3 && localMp3 != null -> {
-        startMediaPlayerSource(localMp3.absolutePath, onStopComplete)
+        startMediaPlayerSource(appContext, localMp3.absolutePath, onStopComplete)
       }
       settings.ezanSourceOption == EzanSourceOption.EXTERNAL_AUDIO_URL && externalUrl.isNotEmpty() -> {
-        startMediaPlayerSource(externalUrl, onStopComplete)
-      }
-      settings.ezanSourceOption == EzanSourceOption.FATIH_KOCA_AYASOFYA && localMp3 != null -> {
-        startMediaPlayerSource(localMp3.absolutePath, onStopComplete)
+        startMediaPlayerSource(appContext, externalUrl, onStopComplete)
       }
       else -> {
-        startOfflineMakamChime(onStopComplete)
+        startRawResource(appContext, R.raw.ezan_sesi, onStopComplete)
       }
     }
   }
@@ -116,7 +115,51 @@ object EzanPlayerManager {
     onStopped?.invoke()
   }
 
+  private fun startRawResource(
+    context: Context,
+    rawResId: Int,
+    onStopComplete: (() -> Unit)?,
+  ) {
+    scope.launch(Dispatchers.Main) {
+      runCatching {
+        val afd = context.resources.openRawResourceFd(rawResId)
+          ?: error("Raw Ezan resource could not be opened")
+        val player = MediaPlayer()
+        try {
+          player.setAudioAttributes(
+            AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_MEDIA)
+              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+              .build()
+          )
+          player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+        } finally {
+          runCatching { afd.close() }
+        }
+        player.setVolume(currentVolume, currentVolume)
+        player.setOnPreparedListener { mp ->
+          mp.setVolume(currentVolume, currentVolume)
+          mp.start()
+        }
+        player.setOnCompletionListener {
+          stop(onStopComplete)
+        }
+        player.setOnErrorListener { _, _, _ ->
+          runCatching { player.release() }
+          mediaPlayer = null
+          startOfflineMakamChime(onStopComplete)
+          true
+        }
+        mediaPlayer = player
+        player.prepareAsync()
+      }.onFailure {
+        startOfflineMakamChime(onStopComplete)
+      }
+    }
+  }
+
   private fun startMediaPlayerSource(
+    context: Context,
     dataSource: String,
     onStopComplete: (() -> Unit)?,
   ) {
@@ -139,17 +182,17 @@ object EzanPlayerManager {
             stop(onStopComplete)
           }
           setOnErrorListener { _, _, _ ->
-            // Fall back smoothly to offline chime if stream/file fails
+            // Fall back to bundled Ezan MP3 if external stream or user file fails
             runCatching { release() }
             mediaPlayer = null
-            startOfflineMakamChime(onStopComplete)
+            startRawResource(context, R.raw.ezan_sesi, onStopComplete)
             true
           }
           prepareAsync()
         }
         mediaPlayer = player
       }.onFailure {
-        startOfflineMakamChime(onStopComplete)
+        startRawResource(context, R.raw.ezan_sesi, onStopComplete)
       }
     }
   }
