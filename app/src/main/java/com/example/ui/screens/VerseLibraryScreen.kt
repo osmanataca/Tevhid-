@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,14 +26,11 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +52,17 @@ import com.example.data.VerseRepository
 import com.example.model.LockScreenSettings
 import com.example.model.VerseCategory
 import com.example.ui.TevhidViewModel
+import com.example.ui.components.TevhidFilterPill
+import com.example.ui.components.TevhidHairlineCard
 import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.EucalyptusElevated
+import com.example.ui.theme.EucalyptusInset
+import com.example.ui.theme.MossBackground
+import com.example.ui.theme.OffWhiteText
+import com.example.ui.theme.SageHairline
+import com.example.ui.theme.SageMutedText
+import com.example.ui.theme.SandCream
 
 @Composable
 fun VerseLibraryScreen(
@@ -84,40 +92,70 @@ fun VerseLibraryScreen(
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     item {
       Column(
         modifier = Modifier
           .fillMaxWidth()
-          .widthIn(max = 640.dp),
+          .widthIn(max = 620.dp),
       ) {
-        Text(
-          text = "Ayet Arşivi ve Favoriler",
-          style = MaterialTheme.typography.titleLarge,
-        )
-        Text(
-          text = "Kilit ekranında öncelikli gösterilecek kategori veya ayeti seç.",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.Bottom,
+        ) {
+          Column {
+            Text(
+              text = "Ayetler",
+              style = MaterialTheme.typography.titleLarge,
+              color = OffWhiteText,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+              text = "Kilit ekranı için kategori veya ayet seçin",
+              style = MaterialTheme.typography.bodyMedium,
+              color = SageMutedText,
+            )
+          }
+          Text(
+            text = "${filteredVerses.size} ayet",
+            style = MaterialTheme.typography.labelLarge,
+            color = ChampagneGold,
+          )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
 
         OutlinedTextField(
           value = query,
           onValueChange = { query = it },
-          leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-          placeholder = { Text("Sure adı veya meal ara...") },
+          leadingIcon = {
+            Icon(
+              imageVector = Icons.Outlined.Search,
+              contentDescription = null,
+              tint = SageMutedText,
+            )
+          },
+          placeholder = { Text("Sure veya meal ara...", color = SageMutedText) },
           singleLine = true,
           shape = RoundedCornerShape(16.dp),
+          colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = ChampagneGold,
+            unfocusedBorderColor = SageHairline,
+            focusedContainerColor = EucalyptusInset,
+            unfocusedContainerColor = EucalyptusInset,
+            focusedTextColor = OffWhiteText,
+            unfocusedTextColor = OffWhiteText,
+          ),
           modifier = Modifier
             .fillMaxWidth()
             .testTag("verse_search_input"),
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Row(
           modifier = Modifier
@@ -125,26 +163,26 @@ fun VerseLibraryScreen(
             .horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          FilterChip(
+          TevhidFilterPill(
+            label = "Tümü",
             selected = !onlyFavorites && settings.selectedCategory == null,
             onClick = {
               onlyFavorites = false
               viewModel.setSelectedCategory(null)
             },
-            label = { Text("Tümü") },
           )
-          FilterChip(
+          TevhidFilterPill(
+            label = "Favoriler (${settings.favoriteVerseIds.size})",
             selected = onlyFavorites,
             onClick = { onlyFavorites = !onlyFavorites },
-            label = { Text("Favoriler (${settings.favoriteVerseIds.size})") },
           )
           VerseCategory.entries.forEach { cat ->
-            FilterChip(
+            TevhidFilterPill(
+              label = cat.labelTr,
               selected = settings.selectedCategory == cat,
               onClick = {
                 viewModel.setSelectedCategory(if (settings.selectedCategory == cat) null else cat)
               },
-              label = { Text(cat.labelTr) },
             )
           }
         }
@@ -153,28 +191,27 @@ fun VerseLibraryScreen(
 
     if (filteredVerses.isEmpty()) {
       item {
-        Card(
+        TevhidHairlineCard(
           modifier = Modifier
             .fillMaxWidth()
-            .widthIn(max = 640.dp),
-          shape = RoundedCornerShape(20.dp),
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            .widthIn(max = 620.dp),
         ) {
           Column(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(24.dp),
+              .padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             Text(
               text = "Eşleşen ayet bulunamadı",
               style = MaterialTheme.typography.titleMedium,
+              color = OffWhiteText,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = "Arama filtresini veya kategori seçimini temizleyip tekrar deneyin.",
+              text = "Arama veya kategori filtresini temizleyin",
               style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = SageMutedText,
             )
           }
         }
@@ -183,106 +220,113 @@ fun VerseLibraryScreen(
       items(items = filteredVerses, key = { it.id }) { verse ->
         val isActive = verse.id == settings.currentVerseId
         val isFav = verse.id in settings.favoriteVerseIds
-        Card(
+        TevhidHairlineCard(
           modifier = Modifier
             .fillMaxWidth()
-            .widthIn(max = 640.dp),
-          shape = RoundedCornerShape(22.dp),
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-          border = BorderStroke(
-            width = if (isActive) 1.5.dp else 0.8.dp,
-            color = if (isActive) {
-              MaterialTheme.colorScheme.primary
-            } else {
-              MaterialTheme.colorScheme.outlineVariant
-            },
-          ),
+            .widthIn(max = 620.dp),
+          highlighted = isActive,
         ) {
-          Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Surface(
+              color = ChampagneGold.copy(alpha = 0.14f),
+              shape = RoundedCornerShape(10.dp),
+              border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.28f)),
             ) {
-              Surface(
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(50),
-              ) {
-                Text(
-                  text = "${verse.reference} • ${verse.category.labelTr}",
-                  style = MaterialTheme.typography.labelLarge,
-                  color = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-              }
-
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { viewModel.toggleFavoriteVerse(verse.id) }) {
-                  Icon(
-                    imageVector = if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = "Favorile",
-                    tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-                IconButton(
-                  onClick = {
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                      type = "text/plain"
-                      putExtra(
-                        Intent.EXTRA_TEXT,
-                        "${verse.arabic}\n\n“${verse.turkish}”\n(${verse.reference} — Tevhid)",
-                      )
-                    }
-                    context.startActivity(Intent.createChooser(shareIntent, "Ayeti Paylaş"))
-                  },
-                ) {
-                  Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = "Ayeti paylaş",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-              }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
               Text(
-                text = verse.arabic,
-                fontFamily = AmiriFontFamily,
-                fontSize = 22.sp,
-                lineHeight = 36.sp,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Right,
-                modifier = Modifier.fillMaxWidth(),
+                text = "${verse.reference} • ${verse.category.labelTr}",
+                style = MaterialTheme.typography.labelLarge,
+                color = ChampagneGold,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
               )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-              text = "“${verse.turkish}”",
-              style = MaterialTheme.typography.bodyLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              IconButton(onClick = { viewModel.toggleFavoriteVerse(verse.id) }) {
+                Icon(
+                  imageVector = if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                  contentDescription = "Favorile",
+                  tint = if (isFav) SandCream else SageMutedText,
+                )
+              }
+              IconButton(
+                onClick = {
+                  val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(
+                      Intent.EXTRA_TEXT,
+                      "${verse.arabic}\n\n“${verse.turkish}”\n(${verse.reference} — Tevhid)",
+                    )
+                  }
+                  context.startActivity(Intent.createChooser(shareIntent, "Ayeti Paylaş"))
+                },
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.Share,
+                  contentDescription = "Ayeti paylaş",
+                  tint = SageMutedText,
+                )
+              }
+            }
+          }
+
+          Spacer(modifier = Modifier.height(10.dp))
+          CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Text(
+              text = verse.arabic,
+              fontFamily = AmiriFontFamily,
+              fontSize = 22.sp,
+              lineHeight = 36.sp,
+              color = ChampagneGold,
+              textAlign = TextAlign.Right,
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.End,
+            )
+          }
+          Spacer(modifier = Modifier.height(10.dp))
+          Text(
+            text = "“${verse.turkish}”",
+            style = MaterialTheme.typography.bodyLarge,
+            color = OffWhiteText,
+          )
+          Spacer(modifier = Modifier.height(14.dp))
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+          ) {
+            Surface(
+              onClick = { viewModel.selectVerse(verse.id) },
+              modifier = Modifier.heightIn(min = 48.dp),
+              shape = RoundedCornerShape(12.dp),
+              color = if (isActive) SandCream else EucalyptusElevated,
+              border = if (isActive) null else BorderStroke(1.dp, SageHairline),
             ) {
-              FilledTonalButton(
-                onClick = { viewModel.selectVerse(verse.id) },
-                shape = RoundedCornerShape(12.dp),
+              Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
               ) {
                 if (isActive) {
                   Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
+                    tint = MossBackground,
                     modifier = Modifier.size(16.dp),
                   )
                   Spacer(modifier = Modifier.width(6.dp))
-                  Text("Kilit Ekranında Aktif")
+                  Text(
+                    text = "Kilit Ekranında Aktif",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MossBackground,
+                  )
                 } else {
-                  Text("Kilit Ekranına Seç")
+                  Text(
+                    text = "Kilit Ekranına Seç",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = SandCream,
+                  )
                 }
               }
             }

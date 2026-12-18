@@ -39,7 +39,7 @@ class LockScreenActivity : ComponentActivity() {
         initialValue = com.example.model.LockScreenSettings()
       )
 
-      TevhidTheme(darkTheme = !settings.themeStyle.isLightSurface) {
+      TevhidTheme {
         TevhidLockScreenSurface(
           settings = settings,
           isInteractiveLockMode = true,

@@ -15,7 +15,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,13 +27,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
@@ -44,28 +43,21 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.AudioFile
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,12 +69,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -96,7 +88,22 @@ import com.example.model.EzanSourceOption
 import com.example.model.LockScreenSettings
 import com.example.model.LockThemeStyle
 import com.example.ui.TevhidViewModel
+import com.example.ui.components.TevhidFilterPill
+import com.example.ui.components.TevhidHairlineCard
 import com.example.ui.components.TevhidLockScreenSurface
+import com.example.ui.components.TevhidSegmentedControl
+import com.example.ui.components.TevhidSwitch
+import com.example.ui.components.TevhidThinSlider
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.EucalyptusElevated
+import com.example.ui.theme.EucalyptusInset
+import com.example.ui.theme.EucalyptusSurface
+import com.example.ui.theme.MossBackground
+import com.example.ui.theme.MutedTerracotta
+import com.example.ui.theme.OffWhiteText
+import com.example.ui.theme.SageHairline
+import com.example.ui.theme.SageMutedText
+import com.example.ui.theme.SandCream
 import com.example.widget.TevhidAppWidgetProvider
 
 private data class SystemLockReadiness(
@@ -175,7 +182,7 @@ fun DashboardScreen(
       Toast.makeText(
         context,
         if (success) {
-          "Ayet telefonun kilit ekranına uygulandı."
+          "Ayet kilit ekranına uygulandı."
         } else {
           "Kilit ekranı güncellenemedi."
         },
@@ -195,8 +202,8 @@ fun DashboardScreen(
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+    verticalArrangement = Arrangement.spacedBy(18.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     // Active Ezan Status Banner (strictly generic title: "Ezan Okunuyor" + prayer time + stop/mute + volume)
@@ -208,226 +215,191 @@ fun DashboardScreen(
           onStop = { viewModel.stopEzan() },
           modifier = Modifier
             .fillMaxWidth()
-            .widthIn(max = 640.dp),
+            .widthIn(max = 620.dp),
         )
       }
     }
 
-    // Top Status & Auto-Rotate Switch + Live Lock Screen Hero Preview
+    // Minimalist Hero Header + Lock Preview + Theme Pills + Apply
     item {
-      Card(
+      TevhidHairlineCard(
         modifier = Modifier
           .fillMaxWidth()
-          .widthIn(max = 640.dp),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-          containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        border = BorderStroke(
-          1.dp,
-          MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-        ),
+          .widthIn(max = 620.dp),
       ) {
-        Column(
-          modifier = Modifier.padding(18.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Box(
-                modifier = Modifier
-                  .size(40.dp)
-                  .clip(CircleShape)
-                  .background(
-                    Brush.linearGradient(
-                      listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f),
-                      )
-                    )
-                  ),
-                contentAlignment = Alignment.Center,
-              ) {
-                Icon(
-                  imageVector = Icons.Outlined.AutoAwesome,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.primary,
-                )
-              }
-              Spacer(modifier = Modifier.width(12.dp))
-              Column {
-                Text(
-                  text = stringResource(R.string.app_name),
-                  style = MaterialTheme.typography.headlineMedium,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                  text = if (settings.autoUpdateSystemLockWallpaper) {
-                    "Her ekran açılıp kapandığında yeni ayet"
-                  } else {
-                    "Otomatik değişim duraklatıldı"
-                  },
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-            }
-
-            Switch(
-              checked = settings.autoUpdateSystemLockWallpaper,
-              onCheckedChange = { enabled -> viewModel.setAutoUpdateSystemLockWallpaper(enabled) },
-              modifier = Modifier.testTag("switch_system_lock_wallpaper"),
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = stringResource(R.string.app_name),
+              style = MaterialTheme.typography.headlineMedium,
+              color = OffWhiteText,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+              text = if (settings.autoUpdateSystemLockWallpaper) {
+                "Ekran açılışında otomatik ayet"
+              } else {
+                "Otomatik güncelleme kapalı"
+              },
+              style = MaterialTheme.typography.bodyMedium,
+              color = SageMutedText,
             )
           }
 
-          Spacer(modifier = Modifier.height(14.dp))
+          TevhidSwitch(
+            checked = settings.autoUpdateSystemLockWallpaper,
+            onCheckedChange = { enabled -> viewModel.setAutoUpdateSystemLockWallpaper(enabled) },
+            modifier = Modifier.testTag("switch_system_lock_wallpaper"),
+          )
+        }
 
-          Box(
-            modifier = Modifier
-              .fillMaxWidth()
-              .widthIn(max = 310.dp)
-              .aspectRatio(9f / 16.2f)
-              .clip(RoundedCornerShape(30.dp))
-              .border(
-                width = 3.dp,
-                color = MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(30.dp),
-              ),
-          ) {
-            TevhidLockScreenSurface(
-              settings = settings,
-              isInteractiveLockMode = false,
-              onNextVerse = { viewModel.nextVerse() },
-              onToggleFavorite = { id -> viewModel.toggleFavoriteVerse(id) },
-              onIncrementZikir = { viewModel.incrementZikir() },
-              onResetZikir = { viewModel.resetZikir() },
-              onUnlock = applyNow,
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Box(
+          modifier = Modifier
+            .align(Alignment.CenterHorizontally)
+            .fillMaxWidth()
+            .widthIn(max = 286.dp)
+            .aspectRatio(9f / 16f)
+            .clip(RoundedCornerShape(22.dp))
+            .border(
+              width = 1.dp,
+              color = SageHairline,
+              shape = RoundedCornerShape(22.dp),
+            ),
+        ) {
+          TevhidLockScreenSurface(
+            settings = settings,
+            isInteractiveLockMode = false,
+            onNextVerse = { viewModel.nextVerse() },
+            onToggleFavorite = { id -> viewModel.toggleFavoriteVerse(id) },
+            onIncrementZikir = { viewModel.incrementZikir() },
+            onResetZikir = { viewModel.resetZikir() },
+            onUnlock = applyNow,
+          )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Quick Mosque Background Switcher
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          mosqueThemes.forEach { style ->
+            TevhidFilterPill(
+              label = style.titleTr,
+              selected = settings.themeStyle == style,
+              onClick = { viewModel.setThemeStyle(style) },
+              modifier = Modifier.testTag("quick_theme_${style.name.lowercase()}"),
             )
           }
+        }
 
-          Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-          // Quick Mosque Background Switcher (Tarihi Camii, Bursa Ulu Camii, Medine, Mekke)
-          Row(
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Button(
+            onClick = applyNow,
             modifier = Modifier
-              .fillMaxWidth()
-              .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            mosqueThemes.forEach { style ->
-              FilterChip(
-                selected = settings.themeStyle == style,
-                onClick = { viewModel.setThemeStyle(style) },
-                label = { Text(style.titleTr) },
-                modifier = Modifier.testTag("quick_theme_${style.name.lowercase()}"),
-              )
-            }
-          }
-
-          Spacer(modifier = Modifier.height(10.dp))
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Button(
-              onClick = applyNow,
-              modifier = Modifier
-                .weight(1f)
-                .testTag("btn_apply_system_wallpaper"),
-              shape = RoundedCornerShape(14.dp),
-              contentPadding = PaddingValues(vertical = 12.dp, horizontal = 10.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Outlined.Wallpaper,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-              Text(
-                text = "Kilit Ekranına Uygula",
-                fontWeight = FontWeight.SemiBold,
-              )
-            }
-
-            OutlinedButton(
-              onClick = { viewModel.nextVerse() },
-              modifier = Modifier.testTag("preview_next_verse_btn"),
-              shape = RoundedCornerShape(14.dp),
-              contentPadding = PaddingValues(vertical = 12.dp, horizontal = 14.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.Refresh,
-                contentDescription = "Ayet testi",
-                modifier = Modifier.size(18.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-              Text("Yeni Ayet")
-            }
-          }
-
-          Spacer(modifier = Modifier.height(8.dp))
-
-          FilledTonalButton(
-            onClick = onNavigateToCustomize,
-            modifier = Modifier
-              .fillMaxWidth()
-              .testTag("open_widgets_studio_button"),
+              .weight(1f)
+              .heightIn(min = 48.dp)
+              .testTag("btn_apply_system_wallpaper"),
             shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(vertical = 11.dp, horizontal = 12.dp),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = SandCream,
+              contentColor = MossBackground,
+            ),
+            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 12.dp),
           ) {
             Icon(
-              imageVector = Icons.Outlined.Widgets,
+              imageVector = Icons.Outlined.Wallpaper,
               contentDescription = null,
               modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Arka Plan, Şehir ve Widget Ayarları")
+            Text(
+              text = "Kilit Ekranına Uygula",
+              style = MaterialTheme.typography.labelLarge,
+            )
+          }
+
+          OutlinedButton(
+            onClick = { viewModel.nextVerse() },
+            modifier = Modifier
+              .heightIn(min = 48.dp)
+              .testTag("preview_next_verse_btn"),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, SageHairline),
+            colors = ButtonDefaults.outlinedButtonColors(
+              contentColor = OffWhiteText,
+            ),
+            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 14.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Refresh,
+              contentDescription = "Ayet testi",
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Yeni Ayet", style = MaterialTheme.typography.labelLarge)
+          }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Surface(
+          onClick = onNavigateToCustomize,
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag("open_widgets_studio_button"),
+          shape = RoundedCornerShape(14.dp),
+          color = EucalyptusInset,
+          border = BorderStroke(1.dp, SageHairline),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.Widgets,
+              contentDescription = null,
+              tint = ChampagneGold,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text = "Tema, Saat ve Widget Ayarları",
+              style = MaterialTheme.typography.labelLarge,
+              color = OffWhiteText,
+            )
           }
         }
       }
     }
 
-    // Ezan ve Ses Ayarları Card
-    item {
-      EzanSettingsCard(
-        settings = settings,
-        ezanState = ezanState,
-        onToggleAutoPlay = { viewModel.setAutoPlayEzan(it) },
-        onSelectSource = { viewModel.setEzanSourceOption(it) },
-        onPickLocalMp3 = { mp3PickerLauncher.launch(arrayOf("audio/*")) },
-        onExternalUrlChange = { viewModel.setExternalEzanUrl(it) },
-        onVolumeChange = { viewModel.setEzanVolume(it) },
-        onOpenYoutubeReference = { url ->
-          runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-          }.onFailure {
-            Toast.makeText(context, "Bağlantı açılamadı.", Toast.LENGTH_SHORT).show()
-          }
-        },
-        onPlayTestEzan = { viewModel.playTestEzan() },
-        onStopEzan = { viewModel.stopEzan() },
-        modifier = Modifier
-          .fillMaxWidth()
-          .widthIn(max = 640.dp),
-      )
-    }
-
-    // Quick stats & Home Widget Pinning row
+    // Archive, Favorites & Home Widget Row
     item {
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .widthIn(max = 640.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+          .widthIn(max = 620.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         StatMiniCard(
           title = "Ayet Arşivi",
-          value = "${VerseRepository.verses.size} Ayet",
+          value = "${VerseRepository.verses.size}",
           modifier = Modifier.weight(1f),
         )
         StatMiniCard(
@@ -435,7 +407,7 @@ fun DashboardScreen(
           value = "${settings.favoriteVerseIds.size}",
           modifier = Modifier.weight(1f),
         )
-        Card(
+        Surface(
           onClick = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
               val awm = AppWidgetManager.getInstance(context)
@@ -458,135 +430,139 @@ fun DashboardScreen(
             }
           },
           modifier = Modifier
-            .weight(1.25f)
+            .weight(1.2f)
+            .heightIn(min = 72.dp)
             .testTag("pin_home_widget_card"),
-          shape = RoundedCornerShape(18.dp),
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-          border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
+          shape = RoundedCornerShape(16.dp),
+          color = EucalyptusSurface,
+          border = BorderStroke(1.dp, SageHairline),
         ) {
           Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.Center,
           ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(
                 imageVector = Icons.AutoMirrored.Outlined.AddToHomeScreen,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = ChampagneGold,
                 modifier = Modifier.size(16.dp),
               )
-              Spacer(modifier = Modifier.width(4.dp))
+              Spacer(modifier = Modifier.width(6.dp))
               Text(
                 text = "Ana Ekran",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = SageMutedText,
               )
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = "Widget Sabitle",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurface,
+              text = "Widget Ekle",
+              style = MaterialTheme.typography.titleMedium,
+              color = SandCream,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
           }
         }
       }
     }
 
-    // Background Continuity & Android / System Configuration Notes
+    // Calm Offline Ezan & Volume Card (no YouTube link)
     item {
-      Card(
+      EzanSettingsCard(
+        settings = settings,
+        ezanState = ezanState,
+        onToggleAutoPlay = { viewModel.setAutoPlayEzan(it) },
+        onSelectSource = { viewModel.setEzanSourceOption(it) },
+        onPickLocalMp3 = { mp3PickerLauncher.launch(arrayOf("audio/*")) },
+        onExternalUrlChange = { viewModel.setExternalEzanUrl(it) },
+        onVolumeChange = { viewModel.setEzanVolume(it) },
+        onPlayTestEzan = { viewModel.playTestEzan() },
+        onStopEzan = { viewModel.stopEzan() },
         modifier = Modifier
           .fillMaxWidth()
-          .widthIn(max = 640.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+          .widthIn(max = 620.dp),
+      )
+    }
+
+    // Minimal System Readiness Card
+    item {
+      TevhidHairlineCard(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 620.dp),
       ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-          Text(
-            text = "Kesintisiz Çalışma ve Android Ayarları",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-          )
-          Text(
-            text = "Ekran kapanışında kilit duvar kağıdı güncellemesi, odak dönüşü ayet değişimi ve vakit ezanı için:",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Spacer(modifier = Modifier.height(12.dp))
+        Text(
+          text = "Sistem Hazırlığı",
+          style = MaterialTheme.typography.titleMedium,
+          color = OffWhiteText,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+          text = "Arka plan ayet değişimi ve vakit ezanı için",
+          style = MaterialTheme.typography.bodyMedium,
+          color = SageMutedText,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
 
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            SystemSettingRow(
-              icon = Icons.Outlined.NotificationsActive,
-              title = "Arka Plan Servis Bildirimi",
-              subtitle = "Kilit dinleme ve vakit ezanı servisinin sistem tarafından kapatılmaması için",
-              isReady = readiness.hasNotificationPermission,
-              actionLabel = "İzin Ver",
-              testTag = "grant_notification_btn",
-              onAction = {
-                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-              },
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-          }
-
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
           SystemSettingRow(
-            icon = Icons.Outlined.BatteryChargingFull,
-            title = "Pil Kısıtlamasından Muaf Tut",
-            subtitle = "Uyku modunda bile her kilit açılışında yeni ayet ve ezan hazırlar",
-            isReady = readiness.ignoringBatteryOptimization,
-            actionLabel = "Pil Ayarları",
-            testTag = "btn_battery_settings",
+            icon = Icons.Outlined.NotificationsActive,
+            title = "Bildirim İzni",
+            subtitle = "Servis sürekliliği için gerekli",
+            isReady = readiness.hasNotificationPermission,
+            actionLabel = "İzin Ver",
+            testTag = "grant_notification_btn",
             onAction = {
-              runCatching {
-                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-              }
+              notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             },
           )
+          HorizontalDivider(
+            modifier = Modifier.padding(vertical = 10.dp),
+            thickness = 1.dp,
+            color = SageHairline,
+          )
+        }
 
-          HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        SystemSettingRow(
+          icon = Icons.Outlined.BatteryChargingFull,
+          title = "Pil Optimizasyonu",
+          subtitle = "Uyku modunda kesintisiz çalışma",
+          isReady = readiness.ignoringBatteryOptimization,
+          actionLabel = "Ayarla",
+          testTag = "btn_battery_settings",
+          onAction = {
+            runCatching {
+              context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+          },
+        )
 
-          SystemSettingRow(
-            icon = Icons.Outlined.Settings,
-            title = "Otomatik Başlatma (Xiaomi / Samsung)",
-            subtitle = "Uygulama arka planda kapatılsa bile ayet değişimi ve ezanın sürmesi için açın",
-            isReady = false,
-            actionLabel = "Uygulama Ayarı",
-            testTag = "btn_app_details_settings",
-            onAction = {
-              runCatching {
-                context.startActivity(
-                  Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:${context.packageName}"),
-                  )
+        HorizontalDivider(
+          modifier = Modifier.padding(vertical = 10.dp),
+          thickness = 1.dp,
+          color = SageHairline,
+        )
+
+        SystemSettingRow(
+          icon = Icons.Outlined.Settings,
+          title = "Otomatik Başlatma",
+          subtitle = "Arka plan kısıtlamalarını kaldır",
+          isReady = false,
+          actionLabel = "Aç",
+          testTag = "btn_app_details_settings",
+          onAction = {
+            runCatching {
+              context.startActivity(
+                Intent(
+                  Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                  Uri.parse("package:${context.packageName}"),
                 )
-              }
-            },
-          )
-
-          HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-
-          Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            shape = RoundedCornerShape(14.dp),
-          ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-              Text(
-                text = "Android / Capacitor Yapılandırma Notu",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-              )
-              Spacer(modifier = Modifier.height(4.dp))
-              Text(
-                text = "Android 13+ sürümlerinde kilit duvar kağıdı WallpaperManager (FLAG_LOCK) ile uygulanır; yerel .mp3 ve harici ses akışı MediaPlayer ile arka plan servisi üzerinden kesintisiz oynatılır. Capacitor köprüsü kullanıldığında medya ve pil muafiyet izinleri yerel eklenti üzerinden korunmalıdır.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
-          }
-        }
+          },
+        )
       }
     }
   }
@@ -599,92 +575,95 @@ private fun EzanPlayingBanner(
   onStop: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  Card(
+  TevhidHairlineCard(
     modifier = modifier.testTag("ezan_playing_banner"),
-    shape = RoundedCornerShape(22.dp),
-    colors = CardDefaults.cardColors(
-      containerColor = MaterialTheme.colorScheme.primaryContainer,
-    ),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+    highlighted = true,
+    containerColor = EucalyptusElevated,
   ) {
-    Column(modifier = Modifier.padding(16.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
       Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(
-            imageVector = Icons.Outlined.Mosque,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-          )
-          Spacer(modifier = Modifier.width(10.dp))
-          Column {
-            // Strictly generic title — no location/reciter name in active status
-            Text(
-              text = "Ezan Okunuyor",
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            if (ezanState.activePrayerName.isNotBlank()) {
-              Text(
-                text = "${ezanState.activePrayerName} Vakti",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
-              )
-            }
-          }
-        }
-
-        Button(
-          onClick = onStop,
-          colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError,
-          ),
-          shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.testTag("btn_stop_ezan_banner"),
-        ) {
-          Icon(
-            imageVector = Icons.Filled.Stop,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-          )
-          Spacer(modifier = Modifier.width(4.dp))
-          Text("Durdur / Sesi Kapat")
-        }
-      }
-
-      Spacer(modifier = Modifier.height(8.dp))
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.weight(1f),
       ) {
         Icon(
-          imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
-          contentDescription = "Ses seviyesi",
-          tint = MaterialTheme.colorScheme.onPrimaryContainer,
-          modifier = Modifier.size(18.dp),
+          imageVector = Icons.Outlined.Mosque,
+          contentDescription = null,
+          tint = ChampagneGold,
+          modifier = Modifier.size(20.dp),
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        Slider(
-          value = ezanState.volume,
-          onValueChange = onVolumeChange,
-          valueRange = 0f..1f,
-          modifier = Modifier
-            .weight(1f)
-            .testTag("slider_ezan_banner_volume"),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text = "%${(ezanState.volume * 100).toInt()}",
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column {
+          // Strictly generic title — no location/reciter name in active status
+          Text(
+            text = "Ezan Okunuyor",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = OffWhiteText,
+          )
+          if (ezanState.activePrayerName.isNotBlank()) {
+            Text(
+              text = "${ezanState.activePrayerName} Vakti",
+              style = MaterialTheme.typography.bodyMedium,
+              color = ChampagneGold,
+            )
+          }
+        }
       }
+
+      Spacer(modifier = Modifier.width(8.dp))
+
+      Button(
+        onClick = onStop,
+        colors = ButtonDefaults.buttonColors(
+          containerColor = MutedTerracotta,
+          contentColor = MossBackground,
+        ),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+          .heightIn(min = 48.dp)
+          .testTag("btn_stop_ezan_banner"),
+      ) {
+        Icon(
+          imageVector = Icons.Filled.Stop,
+          contentDescription = null,
+          modifier = Modifier.size(16.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("Durdur / Sesi Kapat", style = MaterialTheme.typography.labelLarge)
+      }
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+        imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+        contentDescription = "Ses seviyesi",
+        tint = ChampagneGold,
+        modifier = Modifier.size(18.dp),
+      )
+      Spacer(modifier = Modifier.width(10.dp))
+      TevhidThinSlider(
+        value = ezanState.volume,
+        onValueChange = onVolumeChange,
+        valueRange = 0f..1f,
+        modifier = Modifier
+          .weight(1f)
+          .testTag("slider_ezan_banner_volume"),
+      )
+      Spacer(modifier = Modifier.width(10.dp))
+      Text(
+        text = "%${(ezanState.volume * 100).toInt()}",
+        style = MaterialTheme.typography.labelLarge,
+        color = SandCream,
+      )
     }
   }
 }
@@ -698,7 +677,6 @@ private fun EzanSettingsCard(
   onPickLocalMp3: () -> Unit,
   onExternalUrlChange: (String) -> Unit,
   onVolumeChange: (Float) -> Unit,
-  onOpenYoutubeReference: (String) -> Unit,
   onPlayTestEzan: () -> Unit,
   onStopEzan: () -> Unit,
   modifier: Modifier = Modifier,
@@ -707,104 +685,74 @@ private fun EzanSettingsCard(
     mutableStateOf(settings.externalEzanUrl)
   }
 
-  Card(
-    modifier = modifier,
-    shape = RoundedCornerShape(24.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-  ) {
-    Column(modifier = Modifier.padding(18.dp)) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = "Namaz Vaktinde Ezan",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-          )
-          Text(
-            text = "Vakit girdiğinde seçili kaynaktan otomatik ezan okur",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        Switch(
-          checked = settings.autoPlayEzanAtPrayerTime,
-          onCheckedChange = onToggleAutoPlay,
-          modifier = Modifier.testTag("switch_auto_ezan"),
+  TevhidHairlineCard(modifier = modifier) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = "Namaz Vaktinde Ezan",
+          style = MaterialTheme.typography.titleMedium,
+          color = OffWhiteText,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+          text = settings.ezanSourceOption.subtitleTr,
+          style = MaterialTheme.typography.bodyMedium,
+          color = SageMutedText,
         )
       }
-
-      Spacer(modifier = Modifier.height(12.dp))
-
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        EzanSourceOption.entries.forEach { option ->
-          FilterChip(
-            selected = settings.ezanSourceOption == option,
-            onClick = { onSelectSource(option) },
-            label = { Text(option.titleTr) },
-            modifier = Modifier.testTag("ezan_option_${option.name.lowercase()}"),
-          )
-        }
-      }
-
-      Spacer(modifier = Modifier.height(8.dp))
-
-      Text(
-        text = settings.ezanSourceOption.subtitleTr,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      Spacer(modifier = Modifier.width(12.dp))
+      TevhidSwitch(
+        checked = settings.autoPlayEzanAtPrayerTime,
+        onCheckedChange = onToggleAutoPlay,
+        modifier = Modifier.testTag("switch_auto_ezan"),
       )
+    }
 
-      when (settings.ezanSourceOption) {
-        EzanSourceOption.FATIH_KOCA_AYASOFYA -> {
-          val youtubeUrl = settings.ezanSourceOption.youtubeUrl
-          if (youtubeUrl != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
-              onClick = { onOpenYoutubeReference(youtubeUrl) },
-              shape = RoundedCornerShape(12.dp),
-              modifier = Modifier
-                .fillMaxWidth()
-                .testTag("btn_open_youtube_ayasofya"),
-            ) {
-              Icon(
-                imageVector = Icons.Outlined.OpenInNew,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-              Text("YouTube Kaynağını Aç (Fatih Koca)")
-            }
-          }
-        }
+    Spacer(modifier = Modifier.height(14.dp))
 
-        EzanSourceOption.LOCAL_MP3 -> {
-          Spacer(modifier = Modifier.height(8.dp))
+    TevhidSegmentedControl(
+      items = EzanSourceOption.entries,
+      selectedItem = settings.ezanSourceOption,
+      labelFor = { it.shortLabelTr },
+      onSelect = onSelectSource,
+      tagPrefix = "ezan_option",
+    )
+
+    when (settings.ezanSourceOption) {
+      EzanSourceOption.LOCAL_MP3 -> {
+        Spacer(modifier = Modifier.height(12.dp))
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = EucalyptusInset,
+          border = BorderStroke(1.dp, SageHairline),
+        ) {
           Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
               text = settings.customEzanFileName ?: "Henüz .mp3 seçilmedi",
               style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = OffWhiteText,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
               modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(8.dp))
             OutlinedButton(
               onClick = onPickLocalMp3,
               shape = RoundedCornerShape(12.dp),
-              modifier = Modifier.testTag("btn_pick_local_mp3"),
+              border = BorderStroke(1.dp, SageHairline),
+              modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("btn_pick_local_mp3"),
             ) {
               Icon(
                 imageVector = Icons.Outlined.AudioFile,
@@ -812,101 +760,125 @@ private fun EzanSettingsCard(
                 modifier = Modifier.size(16.dp),
               )
               Spacer(modifier = Modifier.width(6.dp))
-              Text("MP3 Seç")
+              Text("Dosya Seç")
             }
           }
         }
-
-        EzanSourceOption.EXTERNAL_AUDIO_URL -> {
-          Spacer(modifier = Modifier.height(8.dp))
-          OutlinedTextField(
-            value = draftUrl,
-            onValueChange = {
-              draftUrl = it
-              onExternalUrlChange(it)
-            },
-            label = { Text("Harici Ses Bağlantısı (.mp3 URL)") },
-            placeholder = { Text("https://.../ezan.mp3") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-              .fillMaxWidth()
-              .testTag("input_external_ezan_url"),
-          )
-        }
-
-        EzanSourceOption.ISTANBUL_MAKAM -> Unit
       }
 
-      Spacer(modifier = Modifier.height(10.dp))
+      EzanSourceOption.EXTERNAL_AUDIO_URL -> {
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+          value = draftUrl,
+          onValueChange = {
+            draftUrl = it
+            onExternalUrlChange(it)
+          },
+          label = { Text("Ses Bağlantısı (.mp3 URL)") },
+          placeholder = { Text("https://.../ezan.mp3") },
+          singleLine = true,
+          shape = RoundedCornerShape(14.dp),
+          colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = ChampagneGold,
+            unfocusedBorderColor = SageHairline,
+            focusedContainerColor = EucalyptusInset,
+            unfocusedContainerColor = EucalyptusInset,
+            focusedTextColor = OffWhiteText,
+            unfocusedTextColor = OffWhiteText,
+          ),
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("input_external_ezan_url"),
+        )
+      }
 
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+      EzanSourceOption.ISTANBUL_MAKAM -> Unit
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+        imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+        contentDescription = "Ses seviyesi",
+        tint = ChampagneGold,
+        modifier = Modifier.size(18.dp),
+      )
+      Spacer(modifier = Modifier.width(8.dp))
+      Text(
+        text = "Ses",
+        style = MaterialTheme.typography.bodyMedium,
+        color = SageMutedText,
+      )
+      Spacer(modifier = Modifier.width(8.dp))
+      TevhidThinSlider(
+        value = settings.ezanVolume,
+        onValueChange = onVolumeChange,
+        valueRange = 0f..1f,
+        modifier = Modifier.weight(1f),
+      )
+      Spacer(modifier = Modifier.width(8.dp))
+      Text(
+        text = "%${(settings.ezanVolume * 100).toInt()}",
+        style = MaterialTheme.typography.labelLarge,
+        color = ChampagneGold,
+      )
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    if (ezanState.isPlaying) {
+      Button(
+        onClick = onStopEzan,
+        colors = ButtonDefaults.buttonColors(
+          containerColor = MutedTerracotta,
+          contentColor = MossBackground,
+        ),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(min = 48.dp)
+          .testTag("btn_stop_ezan_card"),
       ) {
         Icon(
-          imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
-          contentDescription = "Ses seviyesi",
-          tint = MaterialTheme.colorScheme.primary,
+          imageVector = Icons.Filled.Stop,
+          contentDescription = null,
           modifier = Modifier.size(18.dp),
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text = "Ses Seviyesi",
-          style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Slider(
-          value = settings.ezanVolume,
-          onValueChange = onVolumeChange,
-          valueRange = 0f..1f,
-          modifier = Modifier.weight(1f),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text = "%${(settings.ezanVolume * 100).toInt()}",
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.primary,
-        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("Durdur / Sesi Kapat", style = MaterialTheme.typography.labelLarge)
       }
-
-      Spacer(modifier = Modifier.height(8.dp))
-
-      if (ezanState.isPlaying) {
-        Button(
-          onClick = onStopEzan,
-          colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError,
-          ),
-          shape = RoundedCornerShape(14.dp),
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("btn_stop_ezan_card"),
-        ) {
-          Icon(
-            imageVector = Icons.Filled.Stop,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-          )
-          Spacer(modifier = Modifier.width(6.dp))
-          Text("Durdur / Sesi Kapat")
-        }
-      } else {
-        FilledTonalButton(
-          onClick = onPlayTestEzan,
-          shape = RoundedCornerShape(14.dp),
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("btn_test_ezan"),
+    } else {
+      Surface(
+        onClick = onPlayTestEzan,
+        shape = RoundedCornerShape(14.dp),
+        color = EucalyptusElevated,
+        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.4f)),
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(min = 48.dp)
+          .testTag("btn_test_ezan"),
+      ) {
+        Row(
+          modifier = Modifier.padding(vertical = 12.dp),
+          horizontalArrangement = Arrangement.Center,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
           Icon(
             imageVector = Icons.Filled.PlayArrow,
             contentDescription = null,
+            tint = SandCream,
             modifier = Modifier.size(18.dp),
           )
           Spacer(modifier = Modifier.width(6.dp))
-          Text("Ezan Testi Başlat")
+          Text(
+            text = "Ezan Testi Başlat",
+            style = MaterialTheme.typography.labelLarge,
+            color = SandCream,
+          )
         }
       }
     }
@@ -935,20 +907,20 @@ private fun SystemSettingRow(
       Icon(
         imageVector = icon,
         contentDescription = null,
-        tint = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(20.dp),
+        tint = if (isReady) ChampagneGold else SageMutedText,
+        modifier = Modifier.size(18.dp),
       )
-      Spacer(modifier = Modifier.width(10.dp))
+      Spacer(modifier = Modifier.width(12.dp))
       Column {
         Text(
           text = title,
           style = MaterialTheme.typography.bodyLarge,
-          fontWeight = FontWeight.SemiBold,
+          color = OffWhiteText,
         )
         Text(
           text = subtitle,
           style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          color = SageMutedText,
         )
       }
     }
@@ -957,23 +929,29 @@ private fun SystemSettingRow(
       Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
           imageVector = Icons.Filled.CheckCircle,
-          contentDescription = "Etkin",
-          tint = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(18.dp),
+          contentDescription = "Hazır",
+          tint = ChampagneGold,
+          modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
           text = "Hazır",
           style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.primary,
+          color = ChampagneGold,
         )
       }
     } else {
       TextButton(
         onClick = onAction,
-        modifier = Modifier.testTag(testTag),
+        modifier = Modifier
+          .heightIn(min = 48.dp)
+          .testTag(testTag),
       ) {
-        Text(actionLabel)
+        Text(
+          text = actionLabel,
+          color = SandCream,
+          style = MaterialTheme.typography.labelLarge,
+        )
       }
     }
   }
@@ -985,23 +963,26 @@ private fun StatMiniCard(
   value: String,
   modifier: Modifier = Modifier,
 ) {
-  Card(
-    modifier = modifier,
-    shape = RoundedCornerShape(18.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+  Surface(
+    modifier = modifier.heightIn(min = 72.dp),
+    shape = RoundedCornerShape(16.dp),
+    color = EucalyptusSurface,
+    border = BorderStroke(1.dp, SageHairline),
   ) {
-    Column(modifier = Modifier.padding(12.dp)) {
+    Column(
+      modifier = Modifier.padding(14.dp),
+      verticalArrangement = Arrangement.Center,
+    ) {
       Text(
         text = title,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = SageMutedText,
       )
       Spacer(modifier = Modifier.height(4.dp))
       Text(
         text = value,
         style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = SandCream,
       )
     }
   }

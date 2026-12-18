@@ -221,7 +221,7 @@ class SettingsDataStore(private val context: Context) {
 
     val ezanSource = prefs[Keys.EZAN_SOURCE_OPTION]?.let { name ->
       EzanSourceOption.entries.firstOrNull { it.name == name }
-    } ?: EzanSourceOption.FATIH_KOCA_AYASOFYA
+    } ?: EzanSourceOption.ISTANBUL_MAKAM
 
     return LockScreenSettings(
       isLockScreenEnabled = resolvedLockOverlay,

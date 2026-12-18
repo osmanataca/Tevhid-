@@ -15,29 +15,24 @@ enum class LockThemeStyle(
 }
 
 enum class EzanSourceOption(
+  val shortLabelTr: String,
   val titleTr: String,
   val subtitleTr: String,
-  val youtubeUrl: String?,
 ) {
-  FATIH_KOCA_AYASOFYA(
-    titleTr = "Ayasofya Ezanı (Fatih Koca)",
-    subtitleTr = "Dahili ezan kaydı (.mp3) ve YouTube referans bağlantısı",
-    youtubeUrl = "http://www.youtube.com/watch?v=HlWPAUqqYTs",
-  ),
   ISTANBUL_MAKAM(
-    titleTr = "Dahili Ezan Sesi (.mp3)",
+    shortLabelTr = "Dahili .mp3",
+    titleTr = "Dahili Ezan Sesi",
     subtitleTr = "Uygulamaya eklenen çevrimdışı ezan kaydı (.mp3)",
-    youtubeUrl = null,
   ),
   LOCAL_MP3(
-    titleTr = "Yerel Ses Dosyası (.mp3)",
-    subtitleTr = "Cihazından seçtiğin kendi .mp3 kaydın",
-    youtubeUrl = null,
+    shortLabelTr = "Dosya .mp3",
+    titleTr = "Yerel Ses Dosyası",
+    subtitleTr = "Cihazından seçtiğin kendi .mp3 dosyan",
   ),
   EXTERNAL_AUDIO_URL(
-    titleTr = "Harici Ses Bağlantısı (.mp3)",
-    subtitleTr = "Doğrudan .mp3 ses dosyası bağlantısı",
-    youtubeUrl = null,
+    shortLabelTr = "Bağlantı",
+    titleTr = "Harici Ses Bağlantısı",
+    subtitleTr = "Doğrudan .mp3 ses akışı bağlantısı",
   ),
 }
 
@@ -135,7 +130,7 @@ data class LockScreenSettings(
   val unlockCount: Int = 0,
   val lastDailyVerseEpochDay: Long = 0L,
   val autoPlayEzanAtPrayerTime: Boolean = true,
-  val ezanSourceOption: EzanSourceOption = EzanSourceOption.FATIH_KOCA_AYASOFYA,
+  val ezanSourceOption: EzanSourceOption = EzanSourceOption.ISTANBUL_MAKAM,
   val ezanVolume: Float = 0.85f,
   val customEzanMp3Path: String? = null,
   val customEzanFileName: String? = null,

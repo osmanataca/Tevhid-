@@ -44,10 +44,10 @@ class ExampleUnitTest {
     assertTrue("Medine" in themeNames)
     assertTrue("Mekke" in themeNames)
 
-    val ayasofyaOption = EzanSourceOption.FATIH_KOCA_AYASOFYA
-    assertEquals("http://www.youtube.com/watch?v=HlWPAUqqYTs", ayasofyaOption.youtubeUrl)
+    assertTrue(EzanSourceOption.ISTANBUL_MAKAM in EzanSourceOption.entries)
     assertTrue(EzanSourceOption.LOCAL_MP3 in EzanSourceOption.entries)
     assertTrue(EzanSourceOption.EXTERNAL_AUDIO_URL in EzanSourceOption.entries)
+    assertEquals(EzanSourceOption.ISTANBUL_MAKAM, LockScreenSettings().ezanSourceOption)
   }
 
   @Test

@@ -3,9 +3,11 @@ package com.example
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,12 +21,15 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -56,6 +62,12 @@ import com.example.ui.TevhidViewModel
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.VerseLibraryScreen
 import com.example.ui.screens.WidgetCustomizerScreen
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.EucalyptusInset
+import com.example.ui.theme.MossBackground
+import com.example.ui.theme.SageHairline
+import com.example.ui.theme.SageMutedText
+import com.example.ui.theme.SandCream
 import com.example.ui.theme.TevhidTheme
 import kotlinx.coroutines.launch
 
@@ -77,7 +89,10 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
+    enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+      navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+    )
 
     // Ensure foreground lock screen service is running and apply initial lock wallpaper if enabled
     lifecycleScope.launch {
@@ -117,7 +132,7 @@ class MainActivity : ComponentActivity() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
       }
 
-      TevhidTheme(darkTheme = !settings.themeStyle.isLightSurface) {
+      TevhidTheme {
         TevhidAppShell(
           initialTab = initialTab,
           settings = settings,
@@ -189,28 +204,44 @@ private fun TevhidAppShell(
     val useRail = maxWidth >= 600.dp
 
     Scaffold(
-      containerColor = MaterialTheme.colorScheme.background,
+      containerColor = MossBackground,
       contentWindowInsets = WindowInsets.safeDrawing,
       bottomBar = {
         if (!useRail) {
-          NavigationBar(
-            windowInsets = WindowInsets.navigationBars,
-            containerColor = MaterialTheme.colorScheme.surface,
-          ) {
-            navItems.forEach { item ->
-              val selected = currentRoute == item.route
-              NavigationBarItem(
-                selected = selected,
-                onClick = { navigateToTab(item.route) },
-                icon = {
-                  Icon(
-                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                    contentDescription = item.label,
-                  )
-                },
-                label = { Text(item.label) },
-                modifier = Modifier.testTag(item.testTag),
-              )
+          Column {
+            HorizontalDivider(thickness = 1.dp, color = SageHairline)
+            NavigationBar(
+              windowInsets = WindowInsets.navigationBars,
+              containerColor = EucalyptusInset,
+              tonalElevation = 0.dp,
+            ) {
+              navItems.forEach { item ->
+                val selected = currentRoute == item.route
+                NavigationBarItem(
+                  selected = selected,
+                  onClick = { navigateToTab(item.route) },
+                  icon = {
+                    Icon(
+                      imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                      contentDescription = item.label,
+                    )
+                  },
+                  label = {
+                    Text(
+                      text = item.label,
+                      style = MaterialTheme.typography.labelLarge,
+                    )
+                  },
+                  colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = SandCream,
+                    selectedTextColor = SandCream,
+                    indicatorColor = ChampagneGold.copy(alpha = 0.16f),
+                    unselectedIconColor = SageMutedText,
+                    unselectedTextColor = SageMutedText,
+                  ),
+                  modifier = Modifier.testTag(item.testTag),
+                )
+              }
             }
           }
         }
@@ -223,7 +254,7 @@ private fun TevhidAppShell(
       ) {
         if (useRail) {
           NavigationRail(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = EucalyptusInset,
           ) {
             navItems.forEach { item ->
               val selected = currentRoute == item.route
@@ -237,6 +268,13 @@ private fun TevhidAppShell(
                   )
                 },
                 label = { Text(item.label) },
+                colors = NavigationRailItemDefaults.colors(
+                  selectedIconColor = SandCream,
+                  selectedTextColor = SandCream,
+                  indicatorColor = ChampagneGold.copy(alpha = 0.16f),
+                  unselectedIconColor = SageMutedText,
+                  unselectedTextColor = SageMutedText,
+                ),
                 modifier = Modifier.testTag(item.testTag),
               )
             }
