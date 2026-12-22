@@ -127,8 +127,26 @@ class SettingsDataStore(private val context: Context) {
     }
   }
 
-  suspend fun advanceVerseOnLockEvent() {
+  suspend fun commitVerseId(verseId: Int) {
     val today = System.currentTimeMillis() / 86_400_000L
+    context.tevhidDataStore.edit { prefs ->
+      val recentList = (prefs[Keys.RECENT_VERSE_IDS] ?: "")
+        .split(",")
+        .mapNotNull { it.toIntOrNull() }
+        .toMutableList()
+      recentList.add(verseId)
+      while (recentList.size > MAX_RECENT_VERSES) {
+        recentList.removeAt(0)
+      }
+      prefs[Keys.CURRENT_VERSE_ID] = verseId
+      prefs[Keys.LAST_DAILY_EPOCH_DAY] = today
+      prefs[Keys.RECENT_VERSE_IDS] = recentList.joinToString(",")
+    }
+  }
+
+  suspend fun advanceVerseOnLockEvent(): Int {
+    val today = System.currentTimeMillis() / 86_400_000L
+    var resultingId = 1
     context.tevhidDataStore.edit { prefs ->
       val current = mapPrefs(prefs)
       val recentList = (prefs[Keys.RECENT_VERSE_IDS] ?: "")
@@ -138,10 +156,9 @@ class SettingsDataStore(private val context: Context) {
 
       val nextState = when (current.verseChangeMode) {
         VerseChangeMode.EVERY_UNLOCK -> {
-          val nextVerse = VerseRepository.pickNextVerse(
+          val nextVerse = VerseRepository.popNextFromQueue(
             currentId = current.currentVerseId,
             category = current.selectedCategory,
-            recentIds = recentList.toSet(),
           )
           recentList.add(current.currentVerseId)
           while (recentList.size > MAX_RECENT_VERSES) {
@@ -151,10 +168,9 @@ class SettingsDataStore(private val context: Context) {
         }
         VerseChangeMode.DAILY -> {
           if (current.lastDailyVerseEpochDay != today) {
-            val nextVerse = VerseRepository.pickNextVerse(
+            val nextVerse = VerseRepository.popNextFromQueue(
               currentId = current.currentVerseId,
               category = current.selectedCategory,
-              recentIds = recentList.toSet(),
             )
             recentList.add(current.currentVerseId)
             current.copy(currentVerseId = nextVerse.id, lastDailyVerseEpochDay = today)
@@ -165,10 +181,12 @@ class SettingsDataStore(private val context: Context) {
         VerseChangeMode.TAP_ONLY -> current
       }
 
+      resultingId = nextState.currentVerseId
       prefs[Keys.CURRENT_VERSE_ID] = nextState.currentVerseId
       prefs[Keys.LAST_DAILY_EPOCH_DAY] = nextState.lastDailyVerseEpochDay
       prefs[Keys.RECENT_VERSE_IDS] = recentList.joinToString(",")
     }
+    return resultingId
   }
 
   private fun mapPrefs(prefs: Preferences): LockScreenSettings {

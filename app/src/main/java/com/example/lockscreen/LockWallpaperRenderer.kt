@@ -7,7 +7,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
@@ -41,6 +43,18 @@ object LockWallpaperRenderer {
   private var cachedBgKey: BgCacheKey? = null
   private var cachedBgBitmap: Bitmap? = null
 
+  suspend fun preloadBackground(
+    context: Context,
+    settings: LockScreenSettings,
+  ) = withContext(Dispatchers.IO) {
+    runCatching {
+      val metrics = context.resources.displayMetrics
+      val width = metrics.widthPixels.coerceIn(720, 1080)
+      val height = metrics.heightPixels.coerceIn(1280, 2400)
+      getOrCreateBackground(context, width, height, settings)
+    }
+  }
+
   suspend fun applyToSystemLockScreen(
     context: Context,
     settings: LockScreenSettings,
@@ -54,7 +68,7 @@ object LockWallpaperRenderer {
       val frame = bg.copy(Bitmap.Config.ARGB_8888, true)
       val canvas = Canvas(frame)
 
-      drawReferenceStyleSkyWidgets(context, canvas, width, height, settings)
+      drawEditorialLockCard(context, canvas, width, height, settings)
 
       val wm = WallpaperManager.getInstance(context)
       wm.setBitmap(frame, null, true, WallpaperManager.FLAG_LOCK)
@@ -111,19 +125,32 @@ object LockWallpaperRenderer {
         drawCoverBitmap(canvas, mosqueBitmap, width, height)
         mosqueBitmap.recycle()
 
-        // Smooth top-sky readability scrim so clock and sky widgets stay crisp
-        val skyScrim = Paint().apply {
+        // Gentle top sky scrim for system clock clarity + bottom depth scrim for card & swipe hint
+        val topScrim = Paint().apply {
           shader = LinearGradient(
             0f,
             0f,
             0f,
-            height * 0.50f,
-            intArrayOf("#66041838".toColorInt(), "#3807234B".toColorInt(), "#00000000".toColorInt()),
-            floatArrayOf(0f, 0.58f, 1f),
+            height * 0.34f,
+            intArrayOf("#5904132B".toColorInt(), "#1F072044".toColorInt(), "#00000000".toColorInt()),
+            floatArrayOf(0f, 0.55f, 1f),
             Shader.TileMode.CLAMP,
           )
         }
-        canvas.drawRect(0f, 0f, width.toFloat(), height * 0.50f, skyScrim)
+        canvas.drawRect(0f, 0f, width.toFloat(), height * 0.34f, topScrim)
+
+        val bottomScrim = Paint().apply {
+          shader = LinearGradient(
+            0f,
+            height * 0.58f,
+            0f,
+            height.toFloat(),
+            intArrayOf("#00000000".toColorInt(), "#5C040E1A".toColorInt(), "#B0030912".toColorInt()),
+            floatArrayOf(0f, 0.5f, 1f),
+            Shader.TileMode.CLAMP,
+          )
+        }
+        canvas.drawRect(0f, height * 0.58f, width.toFloat(), height.toFloat(), bottomScrim)
         return
       }
     }
@@ -191,178 +218,316 @@ object LockWallpaperRenderer {
     canvas.drawBitmap(source, null, Rect(left, top, left + scaledW, top + scaledH), paint)
   }
 
-  private fun drawReferenceStyleSkyWidgets(
+  /**
+   * Draws a refined frosted-glass editorial card anchored cleanly in the lower safe band
+   * (above bottom shortcuts/swipe hint and well below Android's native clock and notifications).
+   * Intentionally excludes any countdown timer (e.g. "01:44") per user preference.
+   */
+  private fun drawEditorialLockCard(
     context: Context,
     canvas: Canvas,
     width: Int,
     height: Int,
     settings: LockScreenSettings,
   ) {
+    val showAyet = settings.widgets.any { it.type == LockWidgetType.AYET_CARD && it.enabled }
+    val showPrayer = settings.widgets.any { it.type == LockWidgetType.PRAYER_TIMES && it.enabled }
+    if (!showAyet && !showPrayer) return
+
     val isLight = settings.themeStyle.isLightSurface
-    val primaryColor = if (isLight) "#1A251F".toColorInt() else "#FFFFFF".toColorInt()
-    val secondaryColor = if (isLight) "#44544C".toColorInt() else "#E9F1FB".toColorInt()
-    val accentColor = when {
-      isLight -> "#1B644A".toColorInt()
-      settings.themeStyle == LockThemeStyle.MOSQUE_TWILIGHT ||
-        settings.themeStyle == LockThemeStyle.BURSA_ULU_CAMII ||
-        settings.themeStyle == LockThemeStyle.MEDINA_EMERALD ||
-        settings.themeStyle == LockThemeStyle.KAABA_OBSIDIAN -> "#FFFFFF".toColorInt()
-      settings.themeStyle == LockThemeStyle.FAJR_DAWN -> "#A8EAE0".toColorInt()
-      else -> "#F7E3A3".toColorInt()
-    }
-    val shadowColor = if (isLight) "#00000000".toColorInt() else "#8A030B1A".toColorInt()
+    val cardFillColor = if (isLight) "#DBFFFBF2".toColorInt() else "#B8071726".toColorInt()
+    val cardBorderColor = if (isLight) "#4A1B644A".toColorInt() else "#4CE5C98E".toColorInt()
+    val accentColor = if (isLight) "#1B644A".toColorInt() else "#EAD097".toColorInt()
+    val primaryTextColor = if (isLight) "#14221B".toColorInt() else "#FAFBFD".toColorInt()
+    val secondaryTextColor = if (isLight) "#415249".toColorInt() else "#D9E4EE".toColorInt()
+    val dividerColor = if (isLight) "#261B644A".toColorInt() else "#33FFFFFF".toColorInt()
+    val shadowColor = if (isLight) "#00000000".toColorInt() else "#66000812".toColorInt()
 
     val amiriTypeface = ResourcesCompat.getFont(context, R.font.amiri) ?: Typeface.SERIF
     val jakartaTypeface = ResourcesCompat.getFont(context, R.font.plus_jakarta_sans) ?: Typeface.SANS_SERIF
+    val playfairTypeface = ResourcesCompat.getFont(context, R.font.playfair_display) ?: Typeface.SERIF
 
     val verse = VerseRepository.findById(settings.currentVerseId)
     val now = Calendar.getInstance()
     val schedule = PrayerTimeCalculator.calculate(settings.selectedCity, now)
-    val showAyetColumn = settings.widgets.any { it.type == LockWidgetType.AYET_CARD && it.enabled }
-    val showPrayerColumn = settings.widgets.any { it.type == LockWidgetType.PRAYER_TIMES && it.enabled }
 
-    // Positioned directly beneath the Android system lock screen clock, in the open sky zone
-    val topY = height * 0.255f
-    val marginH = width * 0.095f
-    val contentW = width - marginH * 2f
-    val columnGap = width * 0.055f
+    val cardMarginH = width * 0.062f
+    val cardPadH = width * 0.060f
+    val cardPadTop = width * 0.052f
+    val cardPadBottom = width * 0.048f
+    val cornerRadius = width * 0.058f
+    val cardLeft = cardMarginH
+    val cardRight = width - cardMarginH
+    val innerWidth = (cardRight - cardLeft - cardPadH * 2f).toInt().coerceAtLeast(240)
 
-    val leftWidth = if (showPrayerColumn) {
-      (contentW * 0.54f).toInt()
-    } else {
-      contentW.toInt()
-    }
-
-    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+    val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
       color = accentColor
       typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
-      textSize = width * 0.041f
-      setShadowLayer(6f, 0f, 2f, shadowColor)
+      textSize = width * 0.032f
+      letterSpacing = 0.08f
     }
 
+    // Scale verse meal cleanly based on length, keeping it noticeably larger and airy
+    val mealSizeFactor = when {
+      verse.turkish.length > 155 -> 0.039f
+      verse.turkish.length > 105 -> 0.043f
+      else -> 0.048f
+    }
     val mealPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = primaryColor
-      typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
-      textSize = width * 0.032f
-      setShadowLayer(6f, 0f, 2f, shadowColor)
+      color = primaryTextColor
+      typeface = Typeface.create(playfairTypeface, Typeface.BOLD)
+      textSize = width * mealSizeFactor
+      setShadowLayer(4f, 0f, 1.5f, shadowColor)
     }
 
     val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = secondaryColor
+      color = accentColor
       typeface = amiriTypeface
-      textSize = width * 0.042f
-      setShadowLayer(6f, 0f, 2f, shadowColor)
+      textSize = width * 0.053f
+      setShadowLayer(4f, 0f, 1.5f, shadowColor)
     }
 
-    if (showAyetColumn) {
-      var leftCursorY = topY
-      if (settings.showSurahBadge) {
-        val ref = "${verse.surahName} ${verse.surahNumber}:${verse.ayahNumber}"
-        canvas.drawText(ref, marginH, leftCursorY + titlePaint.textSize, titlePaint)
-        leftCursorY += titlePaint.textSize * 1.45f
-      }
-
-      if (settings.showTurkishMeal) {
-        val mealLayout = StaticLayout.Builder.obtain(
-          verse.turkish,
-          0,
-          verse.turkish.length,
-          mealPaint,
-          leftWidth.coerceAtLeast(180),
-        )
-          .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-          .setLineSpacing(0f, 1.15f)
-          .setMaxLines(5)
-          .build()
-
-        canvas.save()
-        canvas.translate(marginH, leftCursorY)
-        mealLayout.draw(canvas)
-        canvas.restore()
-        leftCursorY += mealLayout.height + width * 0.018f
-      }
-
-      if (settings.showArabicText) {
-        val arabicLayout = StaticLayout.Builder.obtain(
-          verse.arabic,
-          0,
-          verse.arabic.length,
-          arabicPaint,
-          leftWidth.coerceAtLeast(180),
-        )
-          .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
-          .setLineSpacing(0f, 1.25f)
-          .setMaxLines(3)
-          .build()
-
-        canvas.save()
-        canvas.translate(marginH, leftCursorY)
-        arabicLayout.draw(canvas)
-        canvas.restore()
-      }
+    val prayerLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = secondaryTextColor
+      typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
+      textSize = width * 0.034f
     }
 
-    // Right Column: Upcoming 2 prayer times + bold countdown (matching reference layout)
-    if (showPrayerColumn) {
-      val rightX = marginH + leftWidth + columnGap
-      var rightCursorY = topY
+    val prayerTimePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = primaryTextColor
+      typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
+      textSize = width * 0.036f
+    }
+
+    // Pre-measure vertical heights so the card anchors gracefully above bottom shortcuts
+    var contentHeight = 0f
+    val topAccentGap = width * 0.034f
+    contentHeight += topAccentGap
+
+    val showBadgeRow = showAyet && settings.showSurahBadge
+    val badgeRowHeight = badgePaint.textSize * 1.45f
+    if (showBadgeRow) {
+      contentHeight += badgeRowHeight + width * 0.020f
+    }
+
+    val mealLayout = if (showAyet && settings.showTurkishMeal) {
+      StaticLayout.Builder.obtain(
+        verse.turkish,
+        0,
+        verse.turkish.length,
+        mealPaint,
+        innerWidth,
+      )
+        .setAlignment(Layout.Alignment.ALIGN_CENTER)
+        .setLineSpacing(0f, 1.24f)
+        .setMaxLines(6)
+        .build()
+    } else {
+      null
+    }
+    if (mealLayout != null) {
+      contentHeight += mealLayout.height + width * 0.022f
+    }
+
+    val arabicLayout = if (showAyet && settings.showArabicText) {
+      StaticLayout.Builder.obtain(
+        verse.arabic,
+        0,
+        verse.arabic.length,
+        arabicPaint,
+        innerWidth,
+      )
+        .setAlignment(Layout.Alignment.ALIGN_CENTER)
+        .setLineSpacing(0f, 1.22f)
+        .setMaxLines(3)
+        .build()
+    } else {
+      null
+    }
+    if (arabicLayout != null) {
+      contentHeight += arabicLayout.height + width * 0.022f
+    }
+
+    val dividerGap = width * 0.032f
+    val prayerBarHeight = width * 0.056f
+    if (showPrayer) {
+      if (showAyet) contentHeight += dividerGap
+      contentHeight += prayerBarHeight
+    }
+
+    val totalCardHeight = cardPadTop + contentHeight + cardPadBottom
+    val maxCardBottom = height * 0.842f
+    val minCardTop = height * 0.40f
+    val cardTop = (maxCardBottom - totalCardHeight).coerceAtLeast(minCardTop)
+    val cardBottom = cardTop + totalCardHeight
+
+    val cardRect = RectF(cardLeft, cardTop, cardRight, cardBottom)
+
+    // Subtle soft elevation halo behind the glass card
+    val cardShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = "#00000000".toColorInt()
+      if (!isLight) {
+        setShadowLayer(width * 0.035f, 0f, width * 0.012f, "#7001060E".toColorInt())
+      }
+    }
+    canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, cardShadowPaint)
+
+    // Translucent frosted card fill
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = cardFillColor
+      style = Paint.Style.FILL
+    }
+    canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, fillPaint)
+
+    // Soft internal top sheen for refined glass feel
+    if (!isLight) {
+      val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(
+          0f,
+          cardTop,
+          0f,
+          cardTop + totalCardHeight * 0.42f,
+          intArrayOf("#1EFFFFFF".toColorInt(), "#00FFFFFF".toColorInt()),
+          null,
+          Shader.TileMode.CLAMP,
+        )
+      }
+      canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, sheenPaint)
+    }
+
+    // Crisp 1px-inspired hairline border
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = cardBorderColor
+      style = Paint.Style.STROKE
+      strokeWidth = (width * 0.0020f).coerceAtLeast(1.5f)
+    }
+    canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, borderPaint)
+
+    var cursorY = cardTop + cardPadTop
+    val centerX = width / 2f
+
+    // Delicate top ornamental gold rule + centered diamond
+    val ruleHalfW = width * 0.14f
+    val ornamentY = cursorY + width * 0.006f
+    val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = accentColor
+      alpha = if (isLight) 115 else 155
+      strokeWidth = (width * 0.0020f).coerceAtLeast(1.5f)
+    }
+    val dRadius = width * 0.009f
+    canvas.drawLine(centerX - ruleHalfW, ornamentY, centerX - dRadius * 2.2f, ornamentY, rulePaint)
+    canvas.drawLine(centerX + dRadius * 2.2f, ornamentY, centerX + ruleHalfW, ornamentY, rulePaint)
+    drawDiamondGlyph(canvas, centerX, ornamentY, dRadius, accentColor)
+    cursorY += topAccentGap
+
+    // Surah Reference Badge (centered uppercase editorial label)
+    if (showBadgeRow) {
+      val refText = "${verse.surahName.uppercase(java.util.Locale("tr", "TR"))}  •  ${verse.surahNumber}:${verse.ayahNumber}"
+      val refW = badgePaint.measureText(refText)
+      canvas.drawText(refText, centerX - refW / 2f, cursorY + badgePaint.textSize, badgePaint)
+      cursorY += badgeRowHeight + width * 0.020f
+    }
+
+    // Optional Arabic Verse
+    if (arabicLayout != null) {
+      canvas.save()
+      canvas.translate(cardLeft + cardPadH, cursorY)
+      arabicLayout.draw(canvas)
+      canvas.restore()
+      cursorY += arabicLayout.height + width * 0.022f
+    }
+
+    // Large, centered Turkish Meal
+    if (mealLayout != null) {
+      canvas.save()
+      canvas.translate(cardLeft + cardPadH, cursorY)
+      mealLayout.draw(canvas)
+      canvas.restore()
+      cursorY += mealLayout.height + width * 0.022f
+    }
+
+    // Sleek single-row prayer times footer (NO countdown "01:44")
+    if (showPrayer) {
+      if (showAyet) {
+        val divY = cursorY + dividerGap * 0.35f
+        val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+          color = dividerColor
+          strokeWidth = (width * 0.0016f).coerceAtLeast(1f)
+        }
+        canvas.drawLine(cardLeft + cardPadH, divY, cardRight - cardPadH, divY, divPaint)
+        cursorY += dividerGap
+      }
 
       val nextIdx = schedule.entries.indexOfFirst { it.nameTr == schedule.nextPrayer.nameTr }
         .takeIf { it >= 0 } ?: 0
       val firstPrayer = schedule.entries[nextIdx]
       val secondPrayer = schedule.entries[(nextIdx + 1) % schedule.entries.size]
 
-      val prayerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = secondaryColor
-        typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
-        textSize = width * 0.033f
-        setShadowLayer(6f, 0f, 2f, shadowColor)
-      }
-
       val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = secondaryColor
+        color = accentColor
         style = Paint.Style.STROKE
-        strokeWidth = width * 0.0032f
-        setShadowLayer(6f, 0f, 2f, shadowColor)
+        strokeWidth = (width * 0.0028f).coerceAtLeast(2f)
       }
+      val rowCenterY = cursorY + prayerBarHeight * 0.52f
+      val baselineY = rowCenterY + prayerLabelPaint.textSize * 0.35f
+      val iconRadius = width * 0.014f
 
-      val iconSize = width * 0.032f
-      val textStartX = rightX + iconSize + width * 0.018f
+      // Left prayer item
+      val p1Label = "${firstPrayer.nameTr} "
+      val p1Time = firstPrayer.formattedTime
+      val p1W = iconRadius * 2.8f + prayerLabelPaint.measureText(p1Label) + prayerTimePaint.measureText(p1Time)
 
-      // Row 1: Next prayer with sun/horizon symbol
-      val row1CenterY = rightCursorY + prayerPaint.textSize * 0.68f
-      drawSunHorizonGlyph(canvas, rightX + iconSize / 2f, row1CenterY, iconSize * 0.45f, iconPaint)
-      canvas.drawText(
-        "${firstPrayer.nameTr} ${firstPrayer.formattedTime}",
-        textStartX,
-        rightCursorY + prayerPaint.textSize,
-        prayerPaint,
-      )
-      rightCursorY += prayerPaint.textSize * 1.55f
+      // Right prayer item
+      val p2Label = "${secondPrayer.nameTr} "
+      val p2Time = secondPrayer.formattedTime
+      val p2W = iconRadius * 2.8f + prayerLabelPaint.measureText(p2Label) + prayerTimePaint.measureText(p2Time)
 
-      // Row 2: Following prayer with crescent symbol
-      val row2CenterY = rightCursorY + prayerPaint.textSize * 0.68f
-      drawCrescentGlyph(canvas, rightX + iconSize / 2f, row2CenterY, iconSize * 0.42f, iconPaint)
-      canvas.drawText(
-        "${secondPrayer.nameTr} ${secondPrayer.formattedTime}",
-        textStartX,
-        rightCursorY + prayerPaint.textSize,
-        prayerPaint,
-      )
-      rightCursorY += prayerPaint.textSize * 1.45f
+      val midSepW = width * 0.075f
+      val totalRowW = p1W + midSepW + p2W
+      var rx = centerX - totalRowW / 2f
 
-      // Row 3: Bold remaining countdown (e.g. "01:42" or "51 dk")
-      val countdownPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = primaryColor
-        typeface = Typeface.create(jakartaTypeface, Typeface.BOLD)
-        textSize = width * 0.056f
-        setShadowLayer(8f, 0f, 3f, shadowColor)
+      drawSunHorizonGlyph(canvas, rx + iconRadius, rowCenterY, iconRadius, iconPaint)
+      rx += iconRadius * 2.8f
+      canvas.drawText(p1Label, rx, baselineY, prayerLabelPaint)
+      rx += prayerLabelPaint.measureText(p1Label)
+      canvas.drawText(p1Time, rx, baselineY, prayerTimePaint)
+      rx += prayerTimePaint.measureText(p1Time)
+
+      // Subtle dot separator
+      val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accentColor
+        alpha = 150
       }
-      val remH = schedule.remainingMinutes / 60
-      val remM = schedule.remainingMinutes % 60
-      val remText = String.format("%02d:%02d", remH, remM)
-      canvas.drawText(remText, rightX, rightCursorY + countdownPaint.textSize, countdownPaint)
+      canvas.drawCircle(rx + midSepW / 2f, rowCenterY, width * 0.0045f, dotPaint)
+      rx += midSepW
+
+      drawCrescentGlyph(canvas, rx + iconRadius, rowCenterY, iconRadius * 0.92f, iconPaint)
+      rx += iconRadius * 2.8f
+      canvas.drawText(p2Label, rx, baselineY, prayerLabelPaint)
+      rx += prayerLabelPaint.measureText(p2Label)
+      canvas.drawText(p2Time, rx, baselineY, prayerTimePaint)
     }
+  }
+
+  private fun drawDiamondGlyph(
+    canvas: Canvas,
+    cx: Float,
+    cy: Float,
+    r: Float,
+    color: Int,
+  ) {
+    val path = Path().apply {
+      moveTo(cx, cy - r)
+      lineTo(cx + r, cy)
+      lineTo(cx, cy + r)
+      lineTo(cx - r, cy)
+      close()
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      this.color = color
+      style = Paint.Style.FILL
+    }
+    canvas.drawPath(path, paint)
   }
 
   private fun drawSunHorizonGlyph(
@@ -372,9 +537,9 @@ object LockWallpaperRenderer {
     r: Float,
     paint: Paint,
   ) {
-    canvas.drawCircle(cx, cy, r * 0.55f, paint)
-    canvas.drawLine(cx - r, cy + r * 0.72f, cx + r, cy + r * 0.72f, paint)
-    canvas.drawLine(cx, cy - r * 1.05f, cx, cy - r * 0.75f, paint)
+    canvas.drawCircle(cx, cy - r * 0.1f, r * 0.52f, paint)
+    canvas.drawLine(cx - r, cy + r * 0.65f, cx + r, cy + r * 0.65f, paint)
+    canvas.drawLine(cx, cy - r * 0.95f, cx, cy - r * 0.72f, paint)
   }
 
   private fun drawCrescentGlyph(

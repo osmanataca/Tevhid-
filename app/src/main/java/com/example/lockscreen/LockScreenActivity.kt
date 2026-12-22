@@ -9,15 +9,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.MainActivity
 import com.example.data.SettingsDataStore
 import com.example.data.VerseRepository
+import com.example.model.LockScreenSettings
+import com.example.model.VerseChangeMode
 import com.example.ui.components.TevhidLockScreenSurface
 import com.example.ui.theme.TevhidTheme
 import com.example.widget.TevhidAppWidgetProvider
@@ -26,6 +28,9 @@ import kotlinx.coroutines.launch
 class LockScreenActivity : ComponentActivity() {
 
   private lateinit var settingsStore: SettingsDataStore
+  private var localVerseIdState by mutableIntStateOf(0)
+  private var verseTickState by mutableIntStateOf(0)
+  private var pendingWakeAdvance = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -33,31 +38,63 @@ class LockScreenActivity : ComponentActivity() {
     configureShowOverLockScreen()
 
     settingsStore = SettingsDataStore(this)
+    val initialExtraVerseId = intent?.getIntExtra(LockScreenService.EXTRA_VERSE_ID, 0) ?: 0
+    if (initialExtraVerseId > 0) {
+      localVerseIdState = initialExtraVerseId
+      verseTickState = 1
+    } else {
+      pendingWakeAdvance = true
+    }
 
     setContent {
       // Prevent back button from accidentally bypassing the lock screen
       BackHandler(enabled = true) { }
 
-      val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle(
-        initialValue = com.example.model.LockScreenSettings()
+      val storeSettings by settingsStore.settingsFlow.collectAsStateWithLifecycle(
+        initialValue = LockScreenSettings()
       )
-      var verseTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+
+      LaunchedEffect(Unit) {
+        if (pendingWakeAdvance) {
+          pendingWakeAdvance = false
+          val current = settingsStore.currentSettings()
+          if (current.verseChangeMode == VerseChangeMode.EVERY_UNLOCK) {
+            val next = VerseRepository.popNextFromQueue(
+              currentId = current.currentVerseId,
+              category = current.selectedCategory,
+            )
+            localVerseIdState = next.id
+            verseTickState += 1
+            settingsStore.commitVerseId(next.id)
+            TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenActivity)
+          } else {
+            localVerseIdState = current.currentVerseId
+            verseTickState += 1
+          }
+        }
+      }
+
+      val effectiveSettings = if (localVerseIdState > 0) {
+        storeSettings.copy(currentVerseId = localVerseIdState)
+      } else {
+        storeSettings
+      }
 
       TevhidTheme {
         TevhidLockScreenSurface(
-          settings = settings,
+          settings = effectiveSettings,
           isInteractiveLockMode = true,
-          verseChangeTick = verseTick,
+          verseChangeTick = verseTickState,
           onNextVerse = {
-            verseTick += 1
+            val next = VerseRepository.popNextFromQueue(
+              currentId = effectiveSettings.currentVerseId,
+              category = effectiveSettings.selectedCategory,
+            )
+            // Update UI immediately with zero delay and animate
+            localVerseIdState = next.id
+            verseTickState += 1
             lifecycleScope.launch {
-              settingsStore.update { current ->
-                val next = VerseRepository.popNextFromQueue(
-                  currentId = current.currentVerseId,
-                  category = current.selectedCategory,
-                )
-                current.copy(currentVerseId = next.id)
-              }
+              settingsStore.commitVerseId(next.id)
               TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenActivity)
             }
           },
@@ -90,6 +127,29 @@ class LockScreenActivity : ComponentActivity() {
           onUnlock = { unlockAndFinish(openStudio = false) },
           onOpenCustomize = { unlockAndFinish(openStudio = true) },
         )
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    val freshVerseId = intent.getIntExtra(LockScreenService.EXTRA_VERSE_ID, 0)
+    if (freshVerseId > 0 && freshVerseId != localVerseIdState) {
+      localVerseIdState = freshVerseId
+      verseTickState += 1
+    } else {
+      lifecycleScope.launch {
+        val current = settingsStore.currentSettings()
+        if (current.verseChangeMode == VerseChangeMode.EVERY_UNLOCK) {
+          val next = VerseRepository.popNextFromQueue(
+            currentId = if (localVerseIdState > 0) localVerseIdState else current.currentVerseId,
+            category = current.selectedCategory,
+          )
+          localVerseIdState = next.id
+          verseTickState += 1
+          settingsStore.commitVerseId(next.id)
+        }
       }
     }
   }
