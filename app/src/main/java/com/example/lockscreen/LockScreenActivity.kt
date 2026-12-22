@@ -10,6 +10,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.MainActivity
@@ -38,15 +41,18 @@ class LockScreenActivity : ComponentActivity() {
       val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle(
         initialValue = com.example.model.LockScreenSettings()
       )
+      var verseTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
       TevhidTheme {
         TevhidLockScreenSurface(
           settings = settings,
           isInteractiveLockMode = true,
+          verseChangeTick = verseTick,
           onNextVerse = {
+            verseTick += 1
             lifecycleScope.launch {
               settingsStore.update { current ->
-                val next = VerseRepository.pickNextVerse(
+                val next = VerseRepository.popNextFromQueue(
                   currentId = current.currentVerseId,
                   category = current.selectedCategory,
                 )

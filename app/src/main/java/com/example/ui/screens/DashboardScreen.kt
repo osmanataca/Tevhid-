@@ -15,7 +15,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,11 +35,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
@@ -47,12 +53,14 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,6 +69,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,13 +78,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -87,24 +106,31 @@ import com.example.data.VerseRepository
 import com.example.model.EzanSourceOption
 import com.example.model.LockScreenSettings
 import com.example.model.LockThemeStyle
+import com.example.model.VerseTransitionStyle
 import com.example.ui.TevhidViewModel
-import com.example.ui.components.TevhidFilterPill
+import com.example.ui.components.AnimatedVerseSwitcher
 import com.example.ui.components.TevhidHairlineCard
 import com.example.ui.components.TevhidLockScreenSurface
 import com.example.ui.components.TevhidSegmentedControl
 import com.example.ui.components.TevhidSwitch
 import com.example.ui.components.TevhidThinSlider
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.EucalyptusElevated
-import com.example.ui.theme.EucalyptusInset
-import com.example.ui.theme.EucalyptusSurface
-import com.example.ui.theme.MossBackground
-import com.example.ui.theme.MutedTerracotta
-import com.example.ui.theme.OffWhiteText
-import com.example.ui.theme.SageHairline
-import com.example.ui.theme.SageMutedText
-import com.example.ui.theme.SandCream
+import com.example.ui.components.resolveEffectiveTransition
+import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.CopperAccent
+import com.example.ui.theme.CopperSoftBg
+import com.example.ui.theme.DeepSlateInk
+import com.example.ui.theme.IznikMidnight
+import com.example.ui.theme.IznikSkySoft
+import com.example.ui.theme.IznikTeal
+import com.example.ui.theme.MutedSlateInk
+import com.example.ui.theme.PorcelainHairline
+import com.example.ui.theme.RecessedSlate
+import com.example.ui.theme.SoftCrimson
+import com.example.ui.theme.TileWhite
 import com.example.widget.TevhidAppWidgetProvider
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class SystemLockReadiness(
   val hasNotificationPermission: Boolean,
@@ -121,11 +147,9 @@ private fun readSystemReadiness(context: Context): SystemLockReadiness {
     true
   }
   val pm = context.getSystemService(PowerManager::class.java)
-  val batteryIgnored = pm.isIgnoringBatteryOptimizations(context.packageName)
-
   return SystemLockReadiness(
     hasNotificationPermission = hasNotification,
-    ignoringBatteryOptimization = batteryIgnored,
+    ignoringBatteryOptimization = pm.isIgnoringBatteryOptimizations(context.packageName),
   )
 }
 
@@ -146,10 +170,21 @@ fun DashboardScreen(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val haptic = LocalHapticFeedback.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val ezanState by viewModel.ezanState.collectAsStateWithLifecycle()
+  val verseTick by viewModel.verseChangeTick.collectAsStateWithLifecycle()
 
   var readiness by remember { mutableStateOf(readSystemReadiness(context)) }
+  val activeVerse = remember(settings.currentVerseId) {
+    VerseRepository.findById(settings.currentVerseId)
+  }
+  val todayLabel = remember {
+    SimpleDateFormat("d MMM EEEE", Locale("tr", "TR")).format(Date())
+  }
+  val activeAnimLabel = remember(settings.verseTransitionStyle, verseTick) {
+    resolveEffectiveTransition(settings.verseTransitionStyle, verseTick).shortLabelTr
+  }
 
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
@@ -181,14 +216,15 @@ fun DashboardScreen(
     viewModel.applyNowToSystemLockWallpaper { success ->
       Toast.makeText(
         context,
-        if (success) {
-          "Ayet kilit ekranına uygulandı."
-        } else {
-          "Kilit ekranı güncellenemedi."
-        },
+        if (success) "Ayet kilit ekranına uygulandı." else "Kilit ekranı güncellenemedi.",
         Toast.LENGTH_SHORT,
       ).show()
     }
+  }
+
+  val triggerNextVerse = {
+    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    viewModel.nextVerse()
   }
 
   val mosqueThemes = remember {
@@ -202,11 +238,59 @@ fun DashboardScreen(
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-    verticalArrangement = Arrangement.spacedBy(18.dp),
+    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    // Active Ezan Status Banner (strictly generic title: "Ezan Okunuyor" + prayer time + stop/mute + volume)
+    // 1. Asymmetric Editorial Header
+    item {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 620.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column {
+          Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.headlineMedium,
+            color = IznikMidnight,
+          )
+          Text(
+            text = todayLabel,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MutedSlateInk,
+          )
+        }
+
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = TileWhite,
+          border = BorderStroke(1.dp, PorcelainHairline),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Box(
+              modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (settings.autoUpdateSystemLockWallpaper) CopperAccent else MutedSlateInk),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = "${VerseRepository.verses.size} Ayet",
+              style = MaterialTheme.typography.labelLarge,
+              color = IznikMidnight,
+            )
+          }
+        }
+      }
+    }
+
+    // Active Ezan Status Banner (strictly generic title: "Ezan Okunuyor")
     if (ezanState.isPlaying) {
       item {
         EzanPlayingBanner(
@@ -220,62 +304,205 @@ fun DashboardScreen(
       }
     }
 
-    // Minimalist Hero Header + Lock Preview + Theme Pills + Apply
+    // 2. Editorial Live Ayet Spotlight Card (Huge readable text + Dynamic multi-style animation!)
     item {
-      TevhidHairlineCard(
+      val isFav = activeVerse.id in settings.favoriteVerseIds
+      Surface(
         modifier = Modifier
           .fillMaxWidth()
           .widthIn(max = 620.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = IznikMidnight,
+        shadowElevation = 2.dp,
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = stringResource(R.string.app_name),
-              style = MaterialTheme.typography.headlineMedium,
-              color = OffWhiteText,
+        Column(modifier = Modifier.padding(20.dp)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Surface(
+              shape = RoundedCornerShape(50),
+              color = Color.White.copy(alpha = 0.12f),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.AutoAwesome,
+                  contentDescription = null,
+                  tint = CopperAccent,
+                  modifier = Modifier.size(13.dp),
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                  text = "CANLI AYET • $activeAnimLabel",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = Color.White.copy(alpha = 0.9f),
+                )
+              }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              IconButton(onClick = { viewModel.toggleFavoriteVerse(activeVerse.id) }) {
+                Icon(
+                  imageVector = if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                  contentDescription = "Favorile",
+                  tint = if (isFav) CopperAccent else Color.White.copy(alpha = 0.72f),
+                )
+              }
+              IconButton(
+                onClick = {
+                  val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(
+                      Intent.EXTRA_TEXT,
+                      "${activeVerse.arabic}\n\n“${activeVerse.turkish}”\n(${activeVerse.reference} — Tevhid)",
+                    )
+                  }
+                  context.startActivity(Intent.createChooser(shareIntent, "Ayeti Paylaş"))
+                },
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.Share,
+                  contentDescription = "Ayeti paylaş",
+                  tint = Color.White.copy(alpha = 0.72f),
+                )
+              }
+            }
+          }
+
+          Spacer(modifier = Modifier.height(10.dp))
+
+          // Smooth GPU-accelerated animated verse display
+          AnimatedVerseSwitcher(
+            verse = activeVerse,
+            transitionStyle = settings.verseTransitionStyle,
+            tick = verseTick,
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 128.dp),
+          ) { v ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+              Text(
+                text = v.reference,
+                style = MaterialTheme.typography.labelLarge,
+                color = CopperAccent,
+              )
+              Spacer(modifier = Modifier.height(8.dp))
+              CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                  text = v.arabic,
+                  fontFamily = AmiriFontFamily,
+                  fontSize = 22.sp,
+                  lineHeight = 36.sp,
+                  color = Color.White,
+                  textAlign = TextAlign.Right,
+                  maxLines = 3,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+              Spacer(modifier = Modifier.height(10.dp))
+              Text(
+                text = "“${v.turkish}”",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White.copy(alpha = 0.9f),
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+
+          Spacer(modifier = Modifier.height(14.dp))
+
+          // Instant Next Verse Pill Button
+          Button(
+            onClick = triggerNextVerse,
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 50.dp)
+              .testTag("preview_next_verse_btn"),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = CopperAccent,
+              contentColor = Color.White,
+            ),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Refresh,
+              contentDescription = null,
+              modifier = Modifier.size(19.dp),
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-              text = if (settings.autoUpdateSystemLockWallpaper) {
-                "Ekran açılışında otomatik ayet"
-              } else {
-                "Otomatik güncelleme kapalı"
-              },
-              style = MaterialTheme.typography.bodyMedium,
-              color = SageMutedText,
+              text = "Anlık Yeni Ayet",
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
             )
           }
 
-          TevhidSwitch(
-            checked = settings.autoUpdateSystemLockWallpaper,
-            onCheckedChange = { enabled -> viewModel.setAutoUpdateSystemLockWallpaper(enabled) },
-            modifier = Modifier.testTag("switch_system_lock_wallpaper"),
-          )
+          Spacer(modifier = Modifier.height(12.dp))
+
+          // Transition Animation Style Switcher
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            VerseTransitionStyle.entries.forEach { style ->
+              val selected = settings.verseTransitionStyle == style
+              Surface(
+                onClick = {
+                  viewModel.setVerseTransitionStyle(style)
+                  triggerNextVerse()
+                },
+                shape = RoundedCornerShape(50),
+                color = if (selected) Color.White else Color.White.copy(alpha = 0.10f),
+                modifier = Modifier
+                  .heightIn(min = 48.dp)
+                  .testTag("anim_style_${style.name.lowercase()}"),
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                  Text(
+                    text = style.shortLabelTr,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) IznikMidnight else Color.White.copy(alpha = 0.85f),
+                  )
+                }
+              }
+            }
+          }
         }
+      }
+    }
 
-        Spacer(modifier = Modifier.height(18.dp))
-
+    // 3. Asymmetric Split Bento Row: Live Lock Preview (left) + Vertical Quick Rail (right)
+    item {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 620.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
+      ) {
+        // Left: Frameless tall 9:16 lock preview
         Box(
           modifier = Modifier
-            .align(Alignment.CenterHorizontally)
-            .fillMaxWidth()
-            .widthIn(max = 286.dp)
+            .weight(1.12f)
             .aspectRatio(9f / 16f)
-            .clip(RoundedCornerShape(22.dp))
-            .border(
-              width = 1.dp,
-              color = SageHairline,
-              shape = RoundedCornerShape(22.dp),
-            ),
+            .clip(RoundedCornerShape(22.dp)),
         ) {
           TevhidLockScreenSurface(
             settings = settings,
             isInteractiveLockMode = false,
-            onNextVerse = { viewModel.nextVerse() },
+            verseChangeTick = verseTick,
+            onNextVerse = triggerNextVerse,
             onToggleFavorite = { id -> viewModel.toggleFavoriteVerse(id) },
             onIncrementZikir = { viewModel.incrementZikir() },
             onResetZikir = { viewModel.resetZikir() },
@@ -283,137 +510,159 @@ fun DashboardScreen(
           )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Quick Mosque Background Switcher
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Right: Stacked Vertical Control Tiles
+        Column(
+          modifier = Modifier.weight(0.88f),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          mosqueThemes.forEach { style ->
-            TevhidFilterPill(
-              label = style.titleTr,
-              selected = settings.themeStyle == style,
-              onClick = { viewModel.setThemeStyle(style) },
-              modifier = Modifier.testTag("quick_theme_${style.name.lowercase()}"),
-            )
+          // Auto-update lock wallpaper tile
+          Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = TileWhite,
+            border = BorderStroke(1.dp, PorcelainHairline),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = "Oto Ayet",
+                  style = MaterialTheme.typography.titleMedium,
+                  color = IznikMidnight,
+                )
+                TevhidSwitch(
+                  checked = settings.autoUpdateSystemLockWallpaper,
+                  onCheckedChange = { viewModel.setAutoUpdateSystemLockWallpaper(it) },
+                  modifier = Modifier.testTag("switch_system_lock_wallpaper"),
+                )
+              }
+              Text(
+                text = if (settings.autoUpdateSystemLockWallpaper) "Her açılışta yeni" else "Duraklatıldı",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MutedSlateInk,
+              )
+            }
           }
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
+          // Dual Compact Stats Tile
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Surface(
+              modifier = Modifier.weight(1f),
+              shape = RoundedCornerShape(18.dp),
+              color = IznikSkySoft,
+            ) {
+              Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                  text = "${VerseRepository.verses.size}",
+                  style = MaterialTheme.typography.titleLarge,
+                  color = IznikMidnight,
+                )
+                Text(
+                  text = "Arşiv",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = IznikTeal,
+                )
+              }
+            }
+            Surface(
+              modifier = Modifier.weight(1f),
+              shape = RoundedCornerShape(18.dp),
+              color = CopperSoftBg,
+            ) {
+              Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                  text = "${settings.favoriteVerseIds.size}",
+                  style = MaterialTheme.typography.titleLarge,
+                  color = DeepSlateInk,
+                )
+                Text(
+                  text = "Favori",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = CopperAccent,
+                )
+              }
+            }
+          }
 
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+          // Primary Apply Tile
           Button(
             onClick = applyNow,
             modifier = Modifier
-              .weight(1f)
-              .heightIn(min = 48.dp)
+              .fillMaxWidth()
+              .heightIn(min = 52.dp)
               .testTag("btn_apply_system_wallpaper"),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
-              containerColor = SandCream,
-              contentColor = MossBackground,
+              containerColor = IznikTeal,
+              contentColor = Color.White,
             ),
-            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 12.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
           ) {
             Icon(
               imageVector = Icons.Outlined.Wallpaper,
               contentDescription = null,
               modifier = Modifier.size(18.dp),
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-              text = "Kilit Ekranına Uygula",
-              style = MaterialTheme.typography.labelLarge,
-            )
-          }
-
-          OutlinedButton(
-            onClick = { viewModel.nextVerse() },
-            modifier = Modifier
-              .heightIn(min = 48.dp)
-              .testTag("preview_next_verse_btn"),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, SageHairline),
-            colors = ButtonDefaults.outlinedButtonColors(
-              contentColor = OffWhiteText,
-            ),
-            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 14.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Filled.Refresh,
-              contentDescription = "Ayet testi",
-              modifier = Modifier.size(18.dp),
-            )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Yeni Ayet", style = MaterialTheme.typography.labelLarge)
-          }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Surface(
-          onClick = onNavigateToCustomize,
-          modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .testTag("open_widgets_studio_button"),
-          shape = RoundedCornerShape(14.dp),
-          color = EucalyptusInset,
-          border = BorderStroke(1.dp, SageHairline),
-        ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.Widgets,
-              contentDescription = null,
-              tint = ChampagneGold,
-              modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
             Text(
-              text = "Tema, Saat ve Widget Ayarları",
+              text = "Uygula",
               style = MaterialTheme.typography.labelLarge,
-              color = OffWhiteText,
+              fontWeight = FontWeight.Bold,
             )
           }
-        }
-      }
-    }
 
-    // Archive, Favorites & Home Widget Row
-    item {
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .widthIn(max = 620.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        StatMiniCard(
-          title = "Ayet Arşivi",
-          value = "${VerseRepository.verses.size}",
-          modifier = Modifier.weight(1f),
-        )
-        StatMiniCard(
-          title = "Favoriler",
-          value = "${settings.favoriteVerseIds.size}",
-          modifier = Modifier.weight(1f),
-        )
-        Surface(
-          onClick = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-              val awm = AppWidgetManager.getInstance(context)
-              val provider = ComponentName(context, TevhidAppWidgetProvider::class.java)
-              if (awm.isRequestPinAppWidgetSupported) {
-                awm.requestPinAppWidget(provider, null, null)
+          // Open Studio Tile
+          Surface(
+            onClick = onNavigateToCustomize,
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 48.dp)
+              .testTag("open_widgets_studio_button"),
+            shape = RoundedCornerShape(18.dp),
+            color = TileWhite,
+            border = BorderStroke(1.dp, PorcelainHairline),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.Center,
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.Widgets,
+                contentDescription = null,
+                tint = IznikTeal,
+                modifier = Modifier.size(17.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = "Stüdyo",
+                style = MaterialTheme.typography.labelLarge,
+                color = IznikMidnight,
+              )
+            }
+          }
+
+          // Pin Home Widget Tile
+          Surface(
+            onClick = {
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val awm = AppWidgetManager.getInstance(context)
+                val provider = ComponentName(context, TevhidAppWidgetProvider::class.java)
+                if (awm.isRequestPinAppWidgetSupported) {
+                  awm.requestPinAppWidget(provider, null, null)
+                } else {
+                  Toast.makeText(
+                    context,
+                    "Ana ekrana uzun basıp Widgetlar menüsünden Tevhid'i ekleyebilirsiniz.",
+                    Toast.LENGTH_LONG,
+                  ).show()
+                }
               } else {
                 Toast.makeText(
                   context,
@@ -421,54 +670,128 @@ fun DashboardScreen(
                   Toast.LENGTH_LONG,
                 ).show()
               }
-            } else {
-              Toast.makeText(
-                context,
-                "Ana ekrana uzun basıp Widgetlar menüsünden Tevhid'i ekleyebilirsiniz.",
-                Toast.LENGTH_LONG,
-              ).show()
-            }
-          },
-          modifier = Modifier
-            .weight(1.2f)
-            .heightIn(min = 72.dp)
-            .testTag("pin_home_widget_card"),
-          shape = RoundedCornerShape(16.dp),
-          color = EucalyptusSurface,
-          border = BorderStroke(1.dp, SageHairline),
-        ) {
-          Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.Center,
+            },
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 48.dp)
+              .testTag("pin_home_widget_card"),
+            shape = RoundedCornerShape(18.dp),
+            color = TileWhite,
+            border = BorderStroke(1.dp, PorcelainHairline),
           ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.Center,
+            ) {
               Icon(
                 imageVector = Icons.AutoMirrored.Outlined.AddToHomeScreen,
                 contentDescription = null,
-                tint = ChampagneGold,
-                modifier = Modifier.size(16.dp),
+                tint = CopperAccent,
+                modifier = Modifier.size(17.dp),
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(
-                text = "Ana Ekran",
-                style = MaterialTheme.typography.bodyMedium,
-                color = SageMutedText,
+                text = "Widget Ekle",
+                style = MaterialTheme.typography.labelLarge,
+                color = IznikMidnight,
+                maxLines = 1,
               )
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-              text = "Widget Ekle",
-              style = MaterialTheme.typography.titleMedium,
-              color = SandCream,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
           }
         }
       }
     }
 
-    // Calm Offline Ezan & Volume Card (no YouTube link)
+    // 4. Visual Mosque Poster Gallery
+    item {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 620.dp),
+      ) {
+        Text(
+          text = "Cami Atmosferi",
+          style = MaterialTheme.typography.titleMedium,
+          color = IznikMidnight,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          mosqueThemes.forEach { style ->
+            val selected = settings.themeStyle == style
+            val posterRes = when (style) {
+              LockThemeStyle.MOSQUE_TWILIGHT -> R.drawable.lock_mosque_dusk
+              LockThemeStyle.BURSA_ULU_CAMII -> R.drawable.img_bursa_ulu_camii
+              LockThemeStyle.MEDINA_EMERALD -> R.drawable.img_medine_mescid
+              else -> R.drawable.img_mekke_kabe
+            }
+            Surface(
+              onClick = { viewModel.setThemeStyle(style) },
+              modifier = Modifier
+                .width(126.dp)
+                .height(162.dp)
+                .testTag("quick_theme_${style.name.lowercase()}"),
+              shape = RoundedCornerShape(18.dp),
+              border = if (selected) BorderStroke(2.5.dp, CopperAccent) else null,
+            ) {
+              Box(modifier = Modifier.fillMaxSize()) {
+                Image(
+                  painter = painterResource(id = posterRes),
+                  contentDescription = style.titleTr,
+                  contentScale = ContentScale.Crop,
+                  modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                  modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                      Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xB80F2433)),
+                        startY = 120f,
+                      )
+                    ),
+                )
+                if (selected) {
+                  Box(
+                    modifier = Modifier
+                      .align(Alignment.TopEnd)
+                      .padding(8.dp)
+                      .size(24.dp)
+                      .clip(CircleShape)
+                      .background(CopperAccent),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Icon(
+                      imageVector = Icons.Filled.Check,
+                      contentDescription = "Seçili",
+                      tint = Color.White,
+                      modifier = Modifier.size(14.dp),
+                    )
+                  }
+                }
+                Text(
+                  text = style.titleTr,
+                  style = MaterialTheme.typography.labelLarge,
+                  color = Color.White,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(10.dp),
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 5. Ezan & Ses Module
     item {
       EzanSettingsCard(
         settings = settings,
@@ -486,7 +809,7 @@ fun DashboardScreen(
       )
     }
 
-    // Minimal System Readiness Card
+    // 6. Compact System Status Card
     item {
       TevhidHairlineCard(
         modifier = Modifier
@@ -496,39 +819,31 @@ fun DashboardScreen(
         Text(
           text = "Sistem Hazırlığı",
           style = MaterialTheme.typography.titleMedium,
-          color = OffWhiteText,
+          color = IznikMidnight,
         )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-          text = "Arka plan ayet değişimi ve vakit ezanı için",
-          style = MaterialTheme.typography.bodyMedium,
-          color = SageMutedText,
-        )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
           SystemSettingRow(
             icon = Icons.Outlined.NotificationsActive,
             title = "Bildirim İzni",
-            subtitle = "Servis sürekliliği için gerekli",
+            subtitle = "Arka plan sürekliliği",
             isReady = readiness.hasNotificationPermission,
             actionLabel = "İzin Ver",
             testTag = "grant_notification_btn",
-            onAction = {
-              notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            },
+            onAction = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
           )
           HorizontalDivider(
-            modifier = Modifier.padding(vertical = 10.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
             thickness = 1.dp,
-            color = SageHairline,
+            color = PorcelainHairline,
           )
         }
 
         SystemSettingRow(
           icon = Icons.Outlined.BatteryChargingFull,
           title = "Pil Optimizasyonu",
-          subtitle = "Uyku modunda kesintisiz çalışma",
+          subtitle = "Uyku modunda kesintisiz değişim",
           isReady = readiness.ignoringBatteryOptimization,
           actionLabel = "Ayarla",
           testTag = "btn_battery_settings",
@@ -538,17 +853,15 @@ fun DashboardScreen(
             }
           },
         )
-
         HorizontalDivider(
-          modifier = Modifier.padding(vertical = 10.dp),
+          modifier = Modifier.padding(vertical = 8.dp),
           thickness = 1.dp,
-          color = SageHairline,
+          color = PorcelainHairline,
         )
-
         SystemSettingRow(
           icon = Icons.Outlined.Settings,
           title = "Otomatik Başlatma",
-          subtitle = "Arka plan kısıtlamalarını kaldır",
+          subtitle = "Arka plan kısıtlamaları",
           isReady = false,
           actionLabel = "Aç",
           testTag = "btn_app_details_settings",
@@ -578,7 +891,7 @@ private fun EzanPlayingBanner(
   TevhidHairlineCard(
     modifier = modifier.testTag("ezan_playing_banner"),
     highlighted = true,
-    containerColor = EucalyptusElevated,
+    containerColor = CopperSoftBg,
   ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -592,7 +905,7 @@ private fun EzanPlayingBanner(
         Icon(
           imageVector = Icons.Outlined.Mosque,
           contentDescription = null,
-          tint = ChampagneGold,
+          tint = CopperAccent,
           modifier = Modifier.size(20.dp),
         )
         Spacer(modifier = Modifier.width(10.dp))
@@ -602,13 +915,13 @@ private fun EzanPlayingBanner(
             text = "Ezan Okunuyor",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = OffWhiteText,
+            color = IznikMidnight,
           )
           if (ezanState.activePrayerName.isNotBlank()) {
             Text(
               text = "${ezanState.activePrayerName} Vakti",
               style = MaterialTheme.typography.bodyMedium,
-              color = ChampagneGold,
+              color = CopperAccent,
             )
           }
         }
@@ -619,10 +932,10 @@ private fun EzanPlayingBanner(
       Button(
         onClick = onStop,
         colors = ButtonDefaults.buttonColors(
-          containerColor = MutedTerracotta,
-          contentColor = MossBackground,
+          containerColor = SoftCrimson,
+          contentColor = Color.White,
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier
           .heightIn(min = 48.dp)
           .testTag("btn_stop_ezan_banner"),
@@ -637,7 +950,7 @@ private fun EzanPlayingBanner(
       }
     }
 
-    Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -646,7 +959,7 @@ private fun EzanPlayingBanner(
       Icon(
         imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
         contentDescription = "Ses seviyesi",
-        tint = ChampagneGold,
+        tint = IznikTeal,
         modifier = Modifier.size(18.dp),
       )
       Spacer(modifier = Modifier.width(10.dp))
@@ -662,7 +975,7 @@ private fun EzanPlayingBanner(
       Text(
         text = "%${(ezanState.volume * 100).toInt()}",
         style = MaterialTheme.typography.labelLarge,
-        color = SandCream,
+        color = IznikMidnight,
       )
     }
   }
@@ -695,13 +1008,12 @@ private fun EzanSettingsCard(
         Text(
           text = "Namaz Vaktinde Ezan",
           style = MaterialTheme.typography.titleMedium,
-          color = OffWhiteText,
+          color = IznikMidnight,
         )
-        Spacer(modifier = Modifier.height(2.dp))
         Text(
           text = settings.ezanSourceOption.subtitleTr,
           style = MaterialTheme.typography.bodyMedium,
-          color = SageMutedText,
+          color = MutedSlateInk,
         )
       }
       Spacer(modifier = Modifier.width(12.dp))
@@ -727,8 +1039,7 @@ private fun EzanSettingsCard(
         Spacer(modifier = Modifier.height(12.dp))
         Surface(
           shape = RoundedCornerShape(14.dp),
-          color = EucalyptusInset,
-          border = BorderStroke(1.dp, SageHairline),
+          color = RecessedSlate,
         ) {
           Row(
             modifier = Modifier
@@ -740,7 +1051,7 @@ private fun EzanSettingsCard(
             Text(
               text = settings.customEzanFileName ?: "Henüz .mp3 seçilmedi",
               style = MaterialTheme.typography.bodyMedium,
-              color = OffWhiteText,
+              color = DeepSlateInk,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
               modifier = Modifier.weight(1f),
@@ -749,7 +1060,11 @@ private fun EzanSettingsCard(
             OutlinedButton(
               onClick = onPickLocalMp3,
               shape = RoundedCornerShape(12.dp),
-              border = BorderStroke(1.dp, SageHairline),
+              border = BorderStroke(1.dp, PorcelainHairline),
+              colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = TileWhite,
+                contentColor = IznikMidnight,
+              ),
               modifier = Modifier
                 .heightIn(min = 48.dp)
                 .testTag("btn_pick_local_mp3"),
@@ -757,6 +1072,7 @@ private fun EzanSettingsCard(
               Icon(
                 imageVector = Icons.Outlined.AudioFile,
                 contentDescription = null,
+                tint = IznikTeal,
                 modifier = Modifier.size(16.dp),
               )
               Spacer(modifier = Modifier.width(6.dp))
@@ -779,12 +1095,12 @@ private fun EzanSettingsCard(
           singleLine = true,
           shape = RoundedCornerShape(14.dp),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = ChampagneGold,
-            unfocusedBorderColor = SageHairline,
-            focusedContainerColor = EucalyptusInset,
-            unfocusedContainerColor = EucalyptusInset,
-            focusedTextColor = OffWhiteText,
-            unfocusedTextColor = OffWhiteText,
+            focusedBorderColor = IznikTeal,
+            unfocusedBorderColor = PorcelainHairline,
+            focusedContainerColor = TileWhite,
+            unfocusedContainerColor = RecessedSlate,
+            focusedTextColor = DeepSlateInk,
+            unfocusedTextColor = DeepSlateInk,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -795,7 +1111,7 @@ private fun EzanSettingsCard(
       EzanSourceOption.ISTANBUL_MAKAM -> Unit
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(10.dp))
 
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -804,14 +1120,8 @@ private fun EzanSettingsCard(
       Icon(
         imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
         contentDescription = "Ses seviyesi",
-        tint = ChampagneGold,
+        tint = IznikTeal,
         modifier = Modifier.size(18.dp),
-      )
-      Spacer(modifier = Modifier.width(8.dp))
-      Text(
-        text = "Ses",
-        style = MaterialTheme.typography.bodyMedium,
-        color = SageMutedText,
       )
       Spacer(modifier = Modifier.width(8.dp))
       TevhidThinSlider(
@@ -824,7 +1134,7 @@ private fun EzanSettingsCard(
       Text(
         text = "%${(settings.ezanVolume * 100).toInt()}",
         style = MaterialTheme.typography.labelLarge,
-        color = ChampagneGold,
+        color = CopperAccent,
       )
     }
 
@@ -834,10 +1144,10 @@ private fun EzanSettingsCard(
       Button(
         onClick = onStopEzan,
         colors = ButtonDefaults.buttonColors(
-          containerColor = MutedTerracotta,
-          contentColor = MossBackground,
+          containerColor = SoftCrimson,
+          contentColor = Color.White,
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier
           .fillMaxWidth()
           .heightIn(min = 48.dp)
@@ -854,9 +1164,8 @@ private fun EzanSettingsCard(
     } else {
       Surface(
         onClick = onPlayTestEzan,
-        shape = RoundedCornerShape(14.dp),
-        color = EucalyptusElevated,
-        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.4f)),
+        shape = RoundedCornerShape(16.dp),
+        color = IznikSkySoft,
         modifier = Modifier
           .fillMaxWidth()
           .heightIn(min = 48.dp)
@@ -870,14 +1179,14 @@ private fun EzanSettingsCard(
           Icon(
             imageVector = Icons.Filled.PlayArrow,
             contentDescription = null,
-            tint = SandCream,
+            tint = IznikTeal,
             modifier = Modifier.size(18.dp),
           )
           Spacer(modifier = Modifier.width(6.dp))
           Text(
             text = "Ezan Testi Başlat",
             style = MaterialTheme.typography.labelLarge,
-            color = SandCream,
+            color = IznikMidnight,
           )
         }
       }
@@ -907,7 +1216,7 @@ private fun SystemSettingRow(
       Icon(
         imageVector = icon,
         contentDescription = null,
-        tint = if (isReady) ChampagneGold else SageMutedText,
+        tint = if (isReady) IznikTeal else MutedSlateInk,
         modifier = Modifier.size(18.dp),
       )
       Spacer(modifier = Modifier.width(12.dp))
@@ -915,12 +1224,12 @@ private fun SystemSettingRow(
         Text(
           text = title,
           style = MaterialTheme.typography.bodyLarge,
-          color = OffWhiteText,
+          color = DeepSlateInk,
         )
         Text(
           text = subtitle,
           style = MaterialTheme.typography.bodyMedium,
-          color = SageMutedText,
+          color = MutedSlateInk,
         )
       }
     }
@@ -930,14 +1239,14 @@ private fun SystemSettingRow(
         Icon(
           imageVector = Icons.Filled.CheckCircle,
           contentDescription = "Hazır",
-          tint = ChampagneGold,
+          tint = IznikTeal,
           modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
           text = "Hazır",
           style = MaterialTheme.typography.labelLarge,
-          color = ChampagneGold,
+          color = IznikTeal,
         )
       }
     } else {
@@ -949,41 +1258,10 @@ private fun SystemSettingRow(
       ) {
         Text(
           text = actionLabel,
-          color = SandCream,
+          color = CopperAccent,
           style = MaterialTheme.typography.labelLarge,
         )
       }
-    }
-  }
-}
-
-@Composable
-private fun StatMiniCard(
-  title: String,
-  value: String,
-  modifier: Modifier = Modifier,
-) {
-  Surface(
-    modifier = modifier.heightIn(min = 72.dp),
-    shape = RoundedCornerShape(16.dp),
-    color = EucalyptusSurface,
-    border = BorderStroke(1.dp, SageHairline),
-  ) {
-    Column(
-      modifier = Modifier.padding(14.dp),
-      verticalArrangement = Arrangement.Center,
-    ) {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.bodyMedium,
-        color = SageMutedText,
-      )
-      Spacer(modifier = Modifier.height(4.dp))
-      Text(
-        text = value,
-        style = MaterialTheme.typography.titleLarge,
-        color = SandCream,
-      )
     }
   }
 }

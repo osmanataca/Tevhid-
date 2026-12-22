@@ -13,6 +13,7 @@ import com.example.R
 import com.example.data.PrayerTimeCalculator
 import com.example.data.SettingsDataStore
 import com.example.data.VerseRepository
+import com.example.lockscreen.LockWallpaperRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,10 +43,14 @@ class TevhidAppWidgetProvider : AppWidgetProvider() {
         try {
           val store = SettingsDataStore(context)
           store.update { current ->
-            val next = VerseRepository.pickNextVerse(current.currentVerseId, current.selectedCategory)
+            val next = VerseRepository.popNextFromQueue(current.currentVerseId, current.selectedCategory)
             current.copy(currentVerseId = next.id)
           }
-          requestUpdate(context)
+          updateAllWidgets(context)
+          val updated = store.currentSettings()
+          if (updated.autoUpdateSystemLockWallpaper) {
+            LockWallpaperRenderer.applyToSystemLockScreen(context, updated)
+          }
         } finally {
           pendingResult.finish()
         }

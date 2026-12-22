@@ -17,8 +17,9 @@ import org.junit.Test
 
 class ExampleUnitTest {
   @Test
-  fun verseRepository_hasOverHundredVersesAndAvoidsRecentRepeats() {
-    assertTrue(VerseRepository.verses.size >= 100)
+  fun verseRepository_hasOverTwoHundredUniqueVersesAndAvoidsRecentRepeats() {
+    assertTrue(VerseRepository.verses.size >= 200)
+    assertEquals(VerseRepository.verses.size, VerseRepository.verses.map { it.id }.toSet().size)
     val recent = (1..20).toSet()
     val picked = VerseRepository.pickNextVerse(currentId = 1, category = null, recentIds = recent)
     assertNotEquals(1, picked.id)
@@ -64,5 +65,22 @@ class ExampleUnitTest {
     val schedule = PrayerTimeCalculator.calculate(TurkishCity.presets.first(), calendar)
     assertEquals(6, schedule.entries.size)
     assertTrue(schedule.remainingMinutes >= 0)
+  }
+
+  @Test
+  fun verseQueue_preloadsSixteenVersesAndAvoidsImmediateRepeats() {
+    VerseRepository.preloadQueue(currentId = 1, category = null, targetSize = 16)
+    assertEquals(16, VerseRepository.preloadedQueueSize())
+
+    val seen = mutableListOf<Int>()
+    var current = 1
+    repeat(12) {
+      val next = VerseRepository.popNextFromQueue(currentId = current, category = null)
+      assertNotEquals(current, next.id)
+      assertFalse(next.id in seen)
+      seen.add(next.id)
+      current = next.id
+    }
+    assertTrue(VerseRepository.preloadedQueueSize() >= 12)
   }
 }

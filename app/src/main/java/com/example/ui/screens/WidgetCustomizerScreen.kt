@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,9 +56,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.ClockFontStyle
 import com.example.model.LockScreenSettings
@@ -66,6 +69,7 @@ import com.example.model.LockWidgetConfig
 import com.example.model.LockWidgetType
 import com.example.model.TurkishCity
 import com.example.model.VerseChangeMode
+import com.example.model.VerseTransitionStyle
 import com.example.ui.TevhidViewModel
 import com.example.ui.components.TevhidFilterPill
 import com.example.ui.components.TevhidHairlineCard
@@ -73,14 +77,22 @@ import com.example.ui.components.TevhidSegmentedControl
 import com.example.ui.components.TevhidSwitch
 import com.example.ui.components.TevhidThinSlider
 import com.example.ui.components.paletteForTheme
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.EucalyptusInset
-import com.example.ui.theme.EucalyptusSurface
-import com.example.ui.theme.MossBackground
-import com.example.ui.theme.OffWhiteText
-import com.example.ui.theme.SageHairline
-import com.example.ui.theme.SageMutedText
-import com.example.ui.theme.SandCream
+import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.CopperAccent
+import com.example.ui.theme.DeepSlateInk
+import com.example.ui.theme.IznikMidnight
+import com.example.ui.theme.IznikSkySoft
+import com.example.ui.theme.IznikTeal
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MutedSlateInk
+import com.example.ui.theme.PlayfairFontFamily
+import com.example.ui.theme.PlusJakartaFontFamily
+import com.example.ui.theme.PorcelainHairline
+import com.example.ui.theme.RecessedSlate
+import com.example.ui.theme.TileWhite
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun WidgetCustomizerScreen(
@@ -99,14 +111,107 @@ fun WidgetCustomizerScreen(
   val orderedWidgets = remember(settings.widgets) {
     settings.widgets.sortedBy { it.order }
   }
+  val liveClockText = remember {
+    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+  }
+  val previewFontFamily = when (settings.clockFontStyle) {
+    ClockFontStyle.MODERN_SANS -> PlusJakartaFontFamily
+    ClockFontStyle.EDITORIAL_SERIF -> PlayfairFontFamily
+    ClockFontStyle.TABULAR_MONO -> JetBrainsMonoFontFamily
+    ClockFontStyle.CALLIGRAPHIC_AMIRI -> AmiriFontFamily
+  }
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-    verticalArrangement = Arrangement.spacedBy(18.dp),
+    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    // Section 1: Wallpaper & Theme
+    // 1. Live Clock Typography Studio Banner
+    item {
+      Surface(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 620.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = IznikMidnight,
+      ) {
+        Column(
+          modifier = Modifier.padding(20.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Text(
+            text = "WIDGET & TEMA STÜDYOSU",
+            style = MaterialTheme.typography.labelSmall,
+            color = CopperAccent,
+          )
+          Spacer(modifier = Modifier.height(6.dp))
+          Text(
+            text = liveClockText,
+            style = TextStyle(
+              fontFamily = previewFontFamily,
+              fontWeight = FontWeight.Bold,
+              fontSize = (54 * settings.clockSizeScale).sp,
+              color = Color.White,
+            ),
+          )
+          Spacer(modifier = Modifier.height(10.dp))
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            ClockFontStyle.entries.forEach { fontStyle ->
+              val selected = settings.clockFontStyle == fontStyle
+              Surface(
+                onClick = { viewModel.setClockFontStyle(fontStyle) },
+                shape = RoundedCornerShape(50),
+                color = if (selected) CopperAccent else Color.White.copy(alpha = 0.12f),
+                modifier = Modifier.heightIn(min = 48.dp),
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                  Text(
+                    text = fontStyle.titleTr,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                  )
+                }
+              }
+            }
+          }
+          Spacer(modifier = Modifier.height(10.dp))
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = "Ölçek",
+              style = MaterialTheme.typography.bodyMedium,
+              color = Color.White.copy(alpha = 0.72f),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            TevhidThinSlider(
+              value = settings.clockSizeScale,
+              onValueChange = { viewModel.setClockSizeScale(it) },
+              valueRange = 0.8f..1.25f,
+              modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+              text = "%${(settings.clockSizeScale * 100).toInt()}",
+              style = MaterialTheme.typography.labelLarge,
+              color = CopperAccent,
+            )
+          }
+        }
+      }
+    }
+
+    // 2. Tall Poster Theme Carousel
     item {
       Column(
         modifier = Modifier
@@ -116,15 +221,9 @@ fun WidgetCustomizerScreen(
         Text(
           text = "Duvar Kağıdı",
           style = MaterialTheme.typography.titleLarge,
-          color = OffWhiteText,
+          color = IznikMidnight,
         )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-          text = "Arka plan veya galeriden özel fotoğraf seçin",
-          style = MaterialTheme.typography.bodyMedium,
-          color = SageMutedText,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Row(
           modifier = Modifier
@@ -135,6 +234,13 @@ fun WidgetCustomizerScreen(
           LockThemeStyle.entries.forEach { style ->
             val selected = settings.themeStyle == style
             val palette = paletteForTheme(style)
+            val thumbRes = when (style) {
+              LockThemeStyle.MOSQUE_TWILIGHT -> R.drawable.lock_mosque_dusk
+              LockThemeStyle.BURSA_ULU_CAMII -> R.drawable.img_bursa_ulu_camii
+              LockThemeStyle.MEDINA_EMERALD -> R.drawable.img_medine_mescid
+              LockThemeStyle.KAABA_OBSIDIAN -> R.drawable.img_mekke_kabe
+              else -> null
+            }
             Surface(
               onClick = {
                 if (style == LockThemeStyle.CUSTOM_PHOTO) {
@@ -146,69 +252,74 @@ fun WidgetCustomizerScreen(
                 }
               },
               modifier = Modifier
-                .width(124.dp)
+                .width(126.dp)
+                .height(164.dp)
                 .testTag("theme_card_${style.name.lowercase()}"),
-              shape = RoundedCornerShape(16.dp),
-              color = EucalyptusSurface,
+              shape = RoundedCornerShape(18.dp),
               border = BorderStroke(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) ChampagneGold else SageHairline,
+                width = if (selected) 2.5.dp else 1.dp,
+                color = if (selected) CopperAccent else PorcelainHairline,
               ),
             ) {
-              Column(modifier = Modifier.padding(10.dp)) {
+              Box(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .background(Brush.verticalGradient(palette.gradientColors)),
+              ) {
+                if (thumbRes != null) {
+                  Image(
+                    painter = painterResource(id = thumbRes),
+                    contentDescription = style.titleTr,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                  )
+                }
                 Box(
                   modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.verticalGradient(palette.gradientColors)),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  val thumbRes = when (style) {
-                    LockThemeStyle.MOSQUE_TWILIGHT -> R.drawable.lock_mosque_dusk
-                    LockThemeStyle.BURSA_ULU_CAMII -> R.drawable.img_bursa_ulu_camii
-                    LockThemeStyle.MEDINA_EMERALD -> R.drawable.img_medine_mescid
-                    LockThemeStyle.KAABA_OBSIDIAN -> R.drawable.img_mekke_kabe
-                    else -> null
-                  }
-                  if (thumbRes != null) {
-                    Image(
-                      painter = painterResource(id = thumbRes),
-                      contentDescription = style.titleTr,
-                      contentScale = ContentScale.Crop,
-                      modifier = Modifier.fillMaxSize(),
-                    )
-                  }
-                  if (style == LockThemeStyle.CUSTOM_PHOTO) {
-                    Icon(
-                      imageVector = Icons.Outlined.Image,
-                      contentDescription = "Fotoğraf seç",
-                      tint = OffWhiteText,
-                    )
-                  } else if (selected) {
-                    Box(
-                      modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(SandCream),
-                      contentAlignment = Alignment.Center,
-                    ) {
-                      Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = "Seçili",
-                        tint = MossBackground,
-                        modifier = Modifier.size(14.dp),
+                    .fillMaxSize()
+                    .background(
+                      Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xBA0F2433)),
+                        startY = 120f,
                       )
-                    }
+                    ),
+                )
+                if (style == LockThemeStyle.CUSTOM_PHOTO) {
+                  Icon(
+                    imageVector = Icons.Outlined.Image,
+                    contentDescription = "Fotoğraf seç",
+                    tint = Color.White,
+                    modifier = Modifier
+                      .align(Alignment.Center)
+                      .size(28.dp),
+                  )
+                } else if (selected) {
+                  Box(
+                    modifier = Modifier
+                      .align(Alignment.TopEnd)
+                      .padding(8.dp)
+                      .size(24.dp)
+                      .clip(CircleShape)
+                      .background(CopperAccent),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Icon(
+                      imageVector = Icons.Filled.Check,
+                      contentDescription = "Seçili",
+                      tint = Color.White,
+                      modifier = Modifier.size(14.dp),
+                    )
                   }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                   text = style.titleTr,
                   style = MaterialTheme.typography.labelLarge,
-                  color = if (selected) SandCream else OffWhiteText,
+                  color = Color.White,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(10.dp),
                 )
               }
             }
@@ -224,9 +335,9 @@ fun WidgetCustomizerScreen(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Text(
-                text = "Karartma",
+                text = "Fotoğraf Karartma",
                 style = MaterialTheme.typography.titleMedium,
-                color = OffWhiteText,
+                color = IznikMidnight,
               )
               TextButton(
                 onClick = {
@@ -236,7 +347,7 @@ fun WidgetCustomizerScreen(
                 },
                 modifier = Modifier.heightIn(min = 48.dp),
               ) {
-                Text("Fotoğraf Değiştir", color = SandCream)
+                Text("Değiştir", color = CopperAccent)
               }
             }
             TevhidThinSlider(
@@ -249,59 +360,7 @@ fun WidgetCustomizerScreen(
       }
     }
 
-    // Section 2: Clock Typography & Scale
-    item {
-      TevhidHairlineCard(
-        modifier = Modifier
-          .fillMaxWidth()
-          .widthIn(max = 620.dp),
-      ) {
-        Text(
-          text = "Saat Tipografisi",
-          style = MaterialTheme.typography.titleMedium,
-          color = OffWhiteText,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          ClockFontStyle.entries.forEach { fontStyle ->
-            TevhidFilterPill(
-              label = fontStyle.titleTr,
-              selected = settings.clockFontStyle == fontStyle,
-              onClick = { viewModel.setClockFontStyle(fontStyle) },
-            )
-          }
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = "Saat Ölçeği",
-            style = MaterialTheme.typography.bodyMedium,
-            color = SageMutedText,
-          )
-          Text(
-            text = "%${(settings.clockSizeScale * 100).toInt()}",
-            style = MaterialTheme.typography.labelLarge,
-            color = ChampagneGold,
-          )
-        }
-        TevhidThinSlider(
-          value = settings.clockSizeScale,
-          onValueChange = { viewModel.setClockSizeScale(it) },
-          valueRange = 0.8f..1.25f,
-        )
-      }
-    }
-
-    // Section 3: Lock Screen Widgets Header
+    // 3. Reorderable Widget Header
     item {
       Row(
         modifier = Modifier
@@ -310,19 +369,11 @@ fun WidgetCustomizerScreen(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = "Kilit Widget'ları",
-            style = MaterialTheme.typography.titleLarge,
-            color = OffWhiteText,
-          )
-          Spacer(modifier = Modifier.height(2.dp))
-          Text(
-            text = "Açın, boyutlandırın ve sıralayın",
-            style = MaterialTheme.typography.bodyMedium,
-            color = SageMutedText,
-          )
-        }
+        Text(
+          text = "Kilit Widget'ları",
+          style = MaterialTheme.typography.titleLarge,
+          color = IznikMidnight,
+        )
         TextButton(
           onClick = { viewModel.resetWidgetsToDefault() },
           modifier = Modifier
@@ -332,21 +383,21 @@ fun WidgetCustomizerScreen(
           Icon(
             imageVector = Icons.Outlined.RestartAlt,
             contentDescription = null,
-            tint = SandCream,
+            tint = CopperAccent,
             modifier = Modifier.size(18.dp),
           )
           Spacer(modifier = Modifier.width(4.dp))
-          Text("Sıfırla", color = SandCream)
+          Text("Sıfırla", color = CopperAccent)
         }
       }
     }
 
-    // Reorderable Widget Cards
     itemsIndexed(
       items = orderedWidgets,
       key = { _, item -> item.type.name },
     ) { index, widget ->
       WidgetConfigCard(
+        position = index + 1,
         config = widget,
         isFirst = index == 0,
         isLast = index == orderedWidgets.lastIndex,
@@ -362,6 +413,7 @@ fun WidgetCustomizerScreen(
 
 @Composable
 private fun WidgetConfigCard(
+  position: Int,
   config: LockWidgetConfig,
   isFirst: Boolean,
   isLast: Boolean,
@@ -378,21 +430,39 @@ private fun WidgetConfigCard(
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = config.type.titleTr,
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold,
-          color = OffWhiteText,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-          text = config.type.descriptionTr,
-          style = MaterialTheme.typography.bodyMedium,
-          color = SageMutedText,
-        )
+      Row(
+        modifier = Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Box(
+          modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(if (config.enabled) IznikTeal else RecessedSlate),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = "$position",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (config.enabled) Color.White else MutedSlateInk,
+          )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+          Text(
+            text = config.type.titleTr,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = IznikMidnight,
+          )
+          Text(
+            text = config.type.descriptionTr,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MutedSlateInk,
+          )
+        }
       }
-      Spacer(modifier = Modifier.width(12.dp))
+      Spacer(modifier = Modifier.width(10.dp))
       TevhidSwitch(
         checked = config.enabled,
         onCheckedChange = { enabled -> viewModel.toggleWidgetEnabled(config.type, enabled) },
@@ -419,7 +489,7 @@ private fun WidgetConfigCard(
         modifier = Modifier.weight(1f),
       )
 
-      Spacer(modifier = Modifier.width(10.dp))
+      Spacer(modifier = Modifier.width(8.dp))
 
       Row {
         IconButton(
@@ -429,7 +499,7 @@ private fun WidgetConfigCard(
           Icon(
             imageVector = Icons.Filled.ArrowUpward,
             contentDescription = "Yukarı taşı",
-            tint = if (!isFirst) SandCream else SageMutedText.copy(alpha = 0.35f),
+            tint = if (!isFirst) IznikTeal else MutedSlateInk.copy(alpha = 0.3f),
           )
         }
         IconButton(
@@ -439,7 +509,7 @@ private fun WidgetConfigCard(
           Icon(
             imageVector = Icons.Filled.ArrowDownward,
             contentDescription = "Aşağı taşı",
-            tint = if (!isLast) SandCream else SageMutedText.copy(alpha = 0.35f),
+            tint = if (!isLast) IznikTeal else MutedSlateInk.copy(alpha = 0.3f),
           )
         }
       }
@@ -451,12 +521,12 @@ private fun WidgetConfigCard(
           HorizontalDivider(
             modifier = Modifier.padding(vertical = 12.dp),
             thickness = 1.dp,
-            color = SageHairline,
+            color = PorcelainHairline,
           )
           Text(
-            text = "Görünüm & Değişim",
+            text = "Görünüm, Değişim & Animasyon",
             style = MaterialTheme.typography.labelLarge,
-            color = ChampagneGold,
+            color = CopperAccent,
           )
           Spacer(modifier = Modifier.height(10.dp))
           Row(
@@ -496,18 +566,33 @@ private fun WidgetConfigCard(
               )
             }
           }
+          Spacer(modifier = Modifier.height(8.dp))
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            VerseTransitionStyle.entries.forEach { anim ->
+              TevhidFilterPill(
+                label = anim.titleTr,
+                selected = settings.verseTransitionStyle == anim,
+                onClick = { viewModel.setVerseTransitionStyle(anim) },
+              )
+            }
+          }
         }
 
         LockWidgetType.PRAYER_TIMES -> {
           HorizontalDivider(
             modifier = Modifier.padding(vertical = 12.dp),
             thickness = 1.dp,
-            color = SageHairline,
+            color = PorcelainHairline,
           )
           Text(
             text = "Şehir (${settings.selectedCity.name})",
             style = MaterialTheme.typography.labelLarge,
-            color = ChampagneGold,
+            color = CopperAccent,
           )
           Spacer(modifier = Modifier.height(10.dp))
           Row(
@@ -530,12 +615,12 @@ private fun WidgetConfigCard(
           HorizontalDivider(
             modifier = Modifier.padding(vertical = 12.dp),
             thickness = 1.dp,
-            color = SageHairline,
+            color = PorcelainHairline,
           )
           Text(
             text = "Tesbihat ve Hedef",
             style = MaterialTheme.typography.labelLarge,
-            color = ChampagneGold,
+            color = CopperAccent,
           )
           Spacer(modifier = Modifier.height(10.dp))
           Row(
@@ -568,11 +653,15 @@ private fun WidgetConfigCard(
             Spacer(modifier = Modifier.weight(1f))
             OutlinedButton(
               onClick = { viewModel.resetZikir() },
-              shape = RoundedCornerShape(12.dp),
-              border = BorderStroke(1.dp, SageHairline),
+              shape = RoundedCornerShape(50),
+              border = BorderStroke(1.dp, PorcelainHairline),
+              colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = IznikSkySoft,
+                contentColor = IznikMidnight,
+              ),
               modifier = Modifier.heightIn(min = 48.dp),
             ) {
-              Text("Sıfırla", color = SandCream)
+              Text("Sıfırla")
             }
           }
         }
@@ -581,7 +670,7 @@ private fun WidgetConfigCard(
           HorizontalDivider(
             modifier = Modifier.padding(vertical = 12.dp),
             thickness = 1.dp,
-            color = SageHairline,
+            color = PorcelainHairline,
           )
           var draft by remember(settings.dailyNiyetText) {
             mutableStateOf(settings.dailyNiyetText)
@@ -597,12 +686,12 @@ private fun WidgetConfigCard(
             maxLines = 3,
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = ChampagneGold,
-              unfocusedBorderColor = SageHairline,
-              focusedContainerColor = EucalyptusInset,
-              unfocusedContainerColor = EucalyptusInset,
-              focusedTextColor = OffWhiteText,
-              unfocusedTextColor = OffWhiteText,
+              focusedBorderColor = IznikTeal,
+              unfocusedBorderColor = PorcelainHairline,
+              focusedContainerColor = TileWhite,
+              unfocusedContainerColor = RecessedSlate,
+              focusedTextColor = DeepSlateInk,
+              unfocusedTextColor = DeepSlateInk,
             ),
           )
         }

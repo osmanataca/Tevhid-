@@ -116,7 +116,7 @@ object VerseRepository {
     Verse(106, "Müzemmil", 73, "8", "وَاذْكُرِ اسْمَ رَبِّكَ وَتَبَتَّلْ إِلَيْهِ تَبْتِيلًا", "Rabbinin adını an ve bütün gönlünle O'na yönel.", VerseCategory.DUA),
     Verse(107, "Asr", 103, "1-3", "وَالْعَصْرِ ۝ إِنَّ الْإِنْسَانَ لَفِي خُسْرٍ ۝ إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ", "Asra yemin olsun ki insan gerçekten ziyandadır; ancak iman edip salih amel işleyenler müstesna.", VerseCategory.TEFEKKUR),
     Verse(108, "Kevser", 108, "1-2", "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ ۝ فَصَلِّ لِرَبِّكَ وَانْحَرْ", "Şüphesiz biz sana Kevser'i verdik. Öyleyse Rabbin için namaz kıl ve kurban kes.", VerseCategory.SUKUR),
-  )
+  ) + VerseCatalogExtended.verses
 
   val esmaList: List<EsmaName> = listOf(
     EsmaName(1, "اَلرَّحْمٰنُ", "Er-Rahmân", "Dünyada bütün mahlûkata merhamet eden"),
@@ -135,7 +135,118 @@ object VerseRepository {
     EsmaName(14, "اَلْوَاحِدُ", "El-Vâhid", "Zatında, sıfatlarında ve fiillerinde tek olan"),
   )
 
-  fun findById(id: Int): Verse = verses.firstOrNull { it.id == id } ?: verses.first()
+  private val versesById: Map<Int, Verse> by lazy { verses.associateBy { it.id } }
+
+  private const val PRELOAD_QUEUE_TARGET = 16
+  private const val RECENT_HISTORY_LIMIT = 20
+
+  private val queueLock = Any()
+  private val preloadedQueue = ArrayDeque<Verse>()
+  private val recentHistory = ArrayDeque<Int>()
+  private var cachedCategory: VerseCategory? = null
+  private var queueCategoryInitialized = false
+
+  fun findById(id: Int): Verse = versesById[id] ?: verses.first()
+
+  /**
+   * Ensures at least 10-20 (16) upcoming non-repeating verses are preloaded in memory
+   * for zero-latency transitions when the user taps "Yeni Ayet".
+   */
+  fun preloadQueue(
+    currentId: Int,
+    category: VerseCategory? = null,
+    targetSize: Int = PRELOAD_QUEUE_TARGET,
+  ) {
+    synchronized(queueLock) {
+      if (!queueCategoryInitialized || cachedCategory != category) {
+        preloadedQueue.clear()
+        cachedCategory = category
+        queueCategoryInitialized = true
+      }
+      fillQueueLocked(currentId = currentId, category = category, targetSize = targetSize)
+    }
+  }
+
+  /**
+   * Returns the next verse immediately from the preloaded queue in O(1) time,
+   * tracks recent IDs to prevent back-to-back repeats, and refills the queue.
+   */
+  fun popNextFromQueue(
+    currentId: Int,
+    category: VerseCategory? = null,
+  ): Verse {
+    synchronized(queueLock) {
+      if (!queueCategoryInitialized || cachedCategory != category) {
+        preloadedQueue.clear()
+        cachedCategory = category
+        queueCategoryInitialized = true
+      }
+      recordRecentLocked(currentId)
+      fillQueueLocked(currentId = currentId, category = category, targetSize = PRELOAD_QUEUE_TARGET)
+
+      var next = preloadedQueue.removeFirstOrNull()
+      while (next != null && next.id == currentId && preloadedQueue.isNotEmpty()) {
+        next = preloadedQueue.removeFirstOrNull()
+      }
+      val resolved = if (next != null && next.id != currentId) {
+        next
+      } else {
+        pickNextVerse(currentId = currentId, category = category, recentIds = recentHistory.toSet())
+      }
+      recordRecentLocked(resolved.id)
+      fillQueueLocked(currentId = resolved.id, category = category, targetSize = PRELOAD_QUEUE_TARGET)
+      return resolved
+    }
+  }
+
+  fun preloadedQueueSize(): Int = synchronized(queueLock) { preloadedQueue.size }
+
+  fun recentHistoryIds(): List<Int> = synchronized(queueLock) { recentHistory.toList() }
+
+  private fun recordRecentLocked(verseId: Int) {
+    if (verseId <= 0) return
+    recentHistory.remove(verseId)
+    recentHistory.addLast(verseId)
+    while (recentHistory.size > RECENT_HISTORY_LIMIT) {
+      recentHistory.removeFirst()
+    }
+  }
+
+  private fun fillQueueLocked(
+    currentId: Int,
+    category: VerseCategory?,
+    targetSize: Int,
+  ) {
+    val pool = if (category == null) verses else verses.filter { it.category == category }
+    if (pool.isEmpty()) return
+
+    if (pool.size == 1) {
+      if (preloadedQueue.isEmpty()) preloadedQueue.addLast(pool.first())
+      return
+    }
+
+    val existingQueueIds = preloadedQueue.mapTo(HashSet()) { it.id }
+    val excluded = recentHistory.toHashSet().apply {
+      add(currentId)
+      addAll(existingQueueIds)
+    }
+
+    val freshPool = pool.filter { it.id !in excluded }.shuffled(Random)
+    for (candidate in freshPool) {
+      if (preloadedQueue.size >= targetSize) break
+      preloadedQueue.addLast(candidate)
+      existingQueueIds.add(candidate.id)
+    }
+
+    // If category pool is smaller than queue target, top up avoiding immediate consecutive duplicate
+    while (preloadedQueue.size < targetSize) {
+      val lastId = preloadedQueue.lastOrNull()?.id ?: currentId
+      val fallbackCandidates = pool.filter { it.id != lastId }
+      if (fallbackCandidates.isEmpty()) break
+      val picked = fallbackCandidates[Random.nextInt(fallbackCandidates.size)]
+      preloadedQueue.addLast(picked)
+    }
+  }
 
   fun pickNextVerse(
     currentId: Int,

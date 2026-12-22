@@ -6,31 +6,43 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Widgets
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Widgets
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,10 +51,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -62,13 +78,12 @@ import com.example.ui.TevhidViewModel
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.VerseLibraryScreen
 import com.example.ui.screens.WidgetCustomizerScreen
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.EucalyptusInset
-import com.example.ui.theme.MossBackground
-import com.example.ui.theme.SageHairline
-import com.example.ui.theme.SageMutedText
-import com.example.ui.theme.SandCream
+import com.example.ui.theme.CopperAccent
+import com.example.ui.theme.IznikMidnight
+import com.example.ui.theme.IznikSkySoft
+import com.example.ui.theme.PorcelainMist
 import com.example.ui.theme.TevhidTheme
+import com.example.ui.theme.TileWhite
 import kotlinx.coroutines.launch
 
 object TevhidRoutes {
@@ -90,11 +105,16 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge(
-      statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-      navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+      statusBarStyle = SystemBarStyle.light(
+        android.graphics.Color.TRANSPARENT,
+        android.graphics.Color.TRANSPARENT,
+      ),
+      navigationBarStyle = SystemBarStyle.light(
+        android.graphics.Color.TRANSPARENT,
+        android.graphics.Color.TRANSPARENT,
+      ),
     )
 
-    // Ensure foreground lock screen service is running and apply initial lock wallpaper if enabled
     lifecycleScope.launch {
       val settings = SettingsDataStore(this@MainActivity).currentSettings()
       if (settings.isLockScreenEnabled || settings.autoUpdateSystemLockWallpaper || settings.autoPlayEzanAtPrayerTime) {
@@ -172,8 +192,8 @@ private fun TevhidAppShell(
     NavDestinationItem(
       route = TevhidRoutes.DASHBOARD,
       label = "Kilit Ekranı",
-      selectedIcon = Icons.Filled.Home,
-      unselectedIcon = Icons.Outlined.Home,
+      selectedIcon = Icons.Filled.Lock,
+      unselectedIcon = Icons.Outlined.Lock,
       testTag = "nav_dashboard",
     ),
     NavDestinationItem(
@@ -204,43 +224,79 @@ private fun TevhidAppShell(
     val useRail = maxWidth >= 600.dp
 
     Scaffold(
-      containerColor = MossBackground,
+      containerColor = PorcelainMist,
       contentWindowInsets = WindowInsets.safeDrawing,
       bottomBar = {
         if (!useRail) {
-          Column {
-            HorizontalDivider(thickness = 1.dp, color = SageHairline)
-            NavigationBar(
-              windowInsets = WindowInsets.navigationBars,
-              containerColor = EucalyptusInset,
-              tonalElevation = 0.dp,
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .windowInsetsPadding(WindowInsets.navigationBars)
+              .padding(horizontal = 18.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Surface(
+              modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp),
+              shape = RoundedCornerShape(28.dp),
+              color = IznikMidnight,
+              shadowElevation = 6.dp,
+              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
             ) {
-              navItems.forEach { item ->
-                val selected = currentRoute == item.route
-                NavigationBarItem(
-                  selected = selected,
-                  onClick = { navigateToTab(item.route) },
-                  icon = {
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                navItems.forEach { item ->
+                  val selected = currentRoute == item.route
+                  val pillColor by animateColorAsState(
+                    targetValue = if (selected) CopperAccent else Color.Transparent,
+                    animationSpec = tween(200),
+                    label = "dock_pill_color",
+                  )
+                  val contentColor by animateColorAsState(
+                    targetValue = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+                    animationSpec = tween(200),
+                    label = "dock_content_color",
+                  )
+                  Row(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(22.dp))
+                      .background(pillColor)
+                      .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { navigateToTab(item.route) },
+                      )
+                      .heightIn(min = 48.dp)
+                      .padding(horizontal = if (selected) 16.dp else 14.dp, vertical = 10.dp)
+                      .testTag(item.testTag),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                  ) {
                     Icon(
                       imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
                       contentDescription = item.label,
+                      tint = contentColor,
+                      modifier = Modifier.size(20.dp),
                     )
-                  },
-                  label = {
-                    Text(
-                      text = item.label,
-                      style = MaterialTheme.typography.labelLarge,
-                    )
-                  },
-                  colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = SandCream,
-                    selectedTextColor = SandCream,
-                    indicatorColor = ChampagneGold.copy(alpha = 0.16f),
-                    unselectedIconColor = SageMutedText,
-                    unselectedTextColor = SageMutedText,
-                  ),
-                  modifier = Modifier.testTag(item.testTag),
-                )
+                    if (selected) {
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    }
+                  }
+                }
               }
             }
           }
@@ -254,7 +310,7 @@ private fun TevhidAppShell(
       ) {
         if (useRail) {
           NavigationRail(
-            containerColor = EucalyptusInset,
+            containerColor = TileWhite,
           ) {
             navItems.forEach { item ->
               val selected = currentRoute == item.route
@@ -269,11 +325,11 @@ private fun TevhidAppShell(
                 },
                 label = { Text(item.label) },
                 colors = NavigationRailItemDefaults.colors(
-                  selectedIconColor = SandCream,
-                  selectedTextColor = SandCream,
-                  indicatorColor = ChampagneGold.copy(alpha = 0.16f),
-                  unselectedIconColor = SageMutedText,
-                  unselectedTextColor = SageMutedText,
+                  selectedIconColor = Color.White,
+                  selectedTextColor = IznikMidnight,
+                  indicatorColor = CopperAccent,
+                  unselectedIconColor = IznikMidnight.copy(alpha = 0.6f),
+                  unselectedTextColor = IznikMidnight.copy(alpha = 0.6f),
                 ),
                 modifier = Modifier.testTag(item.testTag),
               )

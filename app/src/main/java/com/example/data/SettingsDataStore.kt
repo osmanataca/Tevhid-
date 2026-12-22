@@ -20,6 +20,7 @@ import com.example.model.LockWidgetType
 import com.example.model.TurkishCity
 import com.example.model.VerseCategory
 import com.example.model.VerseChangeMode
+import com.example.model.VerseTransitionStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -59,6 +60,7 @@ class SettingsDataStore(private val context: Context) {
     val CUSTOM_EZAN_MP3_PATH = stringPreferencesKey("custom_ezan_mp3_path")
     val CUSTOM_EZAN_FILE_NAME = stringPreferencesKey("custom_ezan_file_name")
     val EXTERNAL_EZAN_URL = stringPreferencesKey("external_ezan_url")
+    val VERSE_TRANSITION_STYLE = stringPreferencesKey("verse_transition_style")
   }
 
   companion object {
@@ -121,6 +123,7 @@ class SettingsDataStore(private val context: Context) {
         prefs.remove(Keys.CUSTOM_EZAN_FILE_NAME)
       }
       prefs[Keys.EXTERNAL_EZAN_URL] = next.externalEzanUrl
+      prefs[Keys.VERSE_TRANSITION_STYLE] = next.verseTransitionStyle.name
     }
   }
 
@@ -253,6 +256,9 @@ class SettingsDataStore(private val context: Context) {
       customEzanMp3Path = prefs[Keys.CUSTOM_EZAN_MP3_PATH],
       customEzanFileName = prefs[Keys.CUSTOM_EZAN_FILE_NAME],
       externalEzanUrl = prefs[Keys.EXTERNAL_EZAN_URL] ?: "",
+      verseTransitionStyle = prefs[Keys.VERSE_TRANSITION_STYLE]?.let { name ->
+        VerseTransitionStyle.entries.firstOrNull { it.name == name }
+      } ?: VerseTransitionStyle.AUTO_CYCLE,
     )
   }
 

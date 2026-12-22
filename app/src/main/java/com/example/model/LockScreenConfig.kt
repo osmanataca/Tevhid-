@@ -49,6 +49,14 @@ enum class VerseChangeMode(val titleTr: String, val subtitleTr: String) {
   TAP_ONLY("Dokununca Değiştir", "Yalnızca ayet alanına dokununca değişir"),
 }
 
+enum class VerseTransitionStyle(val shortLabelTr: String, val titleTr: String) {
+  AUTO_CYCLE("Karışık", "Her Geçişte Farklı"),
+  SLIDE_UP("Süzülme", "Yukarı Süzülme"),
+  CARD_FLIP("Çevirme", "3D Kart Çevirme"),
+  SCALE_BLOOM("Açılma", "Yumuşak Açılma"),
+  HORIZ_DRIFT("Akış", "Yatay Akış"),
+}
+
 enum class LockWidgetType(
   val titleTr: String,
   val descriptionTr: String,
@@ -135,6 +143,7 @@ data class LockScreenSettings(
   val customEzanMp3Path: String? = null,
   val customEzanFileName: String? = null,
   val externalEzanUrl: String = "",
+  val verseTransitionStyle: VerseTransitionStyle = VerseTransitionStyle.AUTO_CYCLE,
 ) {
   companion object {
     val zikirPhrases: List<String> = listOf(

@@ -29,24 +29,64 @@ import kotlinx.coroutines.withContext
 
 object LockWallpaperRenderer {
 
+  private data class BgCacheKey(
+    val themeStyle: LockThemeStyle,
+    val customUri: String?,
+    val width: Int,
+    val height: Int,
+    val dimAlphaBucket: Int,
+  )
+
+  private val cacheLock = Any()
+  private var cachedBgKey: BgCacheKey? = null
+  private var cachedBgBitmap: Bitmap? = null
+
   suspend fun applyToSystemLockScreen(
     context: Context,
     settings: LockScreenSettings,
   ): Result<Unit> = withContext(Dispatchers.IO) {
     runCatching {
       val metrics = context.resources.displayMetrics
-      val width = metrics.widthPixels.coerceIn(720, 1440)
-      val height = metrics.heightPixels.coerceIn(1280, 3200)
+      val width = metrics.widthPixels.coerceIn(720, 1080)
+      val height = metrics.heightPixels.coerceIn(1280, 2400)
 
-      val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-      val canvas = Canvas(bitmap)
+      val bg = getOrCreateBackground(context, width, height, settings)
+      val frame = bg.copy(Bitmap.Config.ARGB_8888, true)
+      val canvas = Canvas(frame)
 
-      drawBackground(context, canvas, width, height, settings)
       drawReferenceStyleSkyWidgets(context, canvas, width, height, settings)
 
       val wm = WallpaperManager.getInstance(context)
-      wm.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
-      bitmap.recycle()
+      wm.setBitmap(frame, null, true, WallpaperManager.FLAG_LOCK)
+      frame.recycle()
+    }
+  }
+
+  private fun getOrCreateBackground(
+    context: Context,
+    width: Int,
+    height: Int,
+    settings: LockScreenSettings,
+  ): Bitmap {
+    val key = BgCacheKey(
+      themeStyle = settings.themeStyle,
+      customUri = settings.customWallpaperUri,
+      width = width,
+      height = height,
+      dimAlphaBucket = (settings.wallpaperDimAlpha * 100).toInt(),
+    )
+    synchronized(cacheLock) {
+      val existing = cachedBgBitmap
+      if (existing != null && !existing.isRecycled && cachedBgKey == key) {
+        return existing
+      }
+      val fresh = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(fresh)
+      drawBackground(context, canvas, width, height, settings)
+      cachedBgBitmap?.let { old -> if (!old.isRecycled) old.recycle() }
+      cachedBgBitmap = fresh
+      cachedBgKey = key
+      return fresh
     }
   }
 

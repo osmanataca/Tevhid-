@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -7,6 +8,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -193,6 +197,7 @@ fun TevhidLockScreenSurface(
   onIncrementZikir: () -> Unit,
   onResetZikir: () -> Unit,
   onUnlock: () -> Unit,
+  verseChangeTick: Int = 0,
   onOpenCustomize: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
@@ -400,6 +405,7 @@ fun TevhidLockScreenSurface(
             prayerSchedule = prayerSchedule,
             textShadow = textShadow,
             isPreview = !isInteractiveLockMode,
+            verseChangeTick = verseChangeTick,
             onNextVerse = {
               haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
               onNextVerse()
@@ -450,6 +456,7 @@ private fun SkyTwoColumnWidgetRow(
   prayerSchedule: DailyPrayerSchedule,
   textShadow: Shadow?,
   isPreview: Boolean,
+  verseChangeTick: Int,
   onNextVerse: () -> Unit,
 ) {
   Row(
@@ -460,63 +467,68 @@ private fun SkyTwoColumnWidgetRow(
     verticalAlignment = Alignment.Top,
   ) {
     if (showAyet) {
-      Column(
+      AnimatedVerseSwitcher(
+        verse = verse,
+        transitionStyle = settings.verseTransitionStyle,
+        tick = verseChangeTick,
         modifier = Modifier
           .weight(1.18f)
           .clip(RoundedCornerShape(10.dp))
           .clickable { onNextVerse() }
           .padding(vertical = 2.dp)
           .testTag("lock_verse_sky_block"),
-      ) {
-        if (settings.showSurahBadge) {
-          Text(
-            text = "${verse.surahName} ${verse.surahNumber}:${verse.ayahNumber}",
-            style = TextStyle(
-              fontFamily = PlusJakartaFontFamily,
-              fontWeight = FontWeight.Bold,
-              fontSize = if (isPreview) 10.5.sp else 13.5.sp,
-              color = palette.accentColor,
-              shadow = textShadow,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Spacer(modifier = Modifier.height(if (isPreview) 1.dp else 3.dp))
-        }
-
-        if (settings.showTurkishMeal) {
-          Text(
-            text = verse.turkish,
-            style = TextStyle(
-              fontFamily = PlusJakartaFontFamily,
-              fontWeight = FontWeight.SemiBold,
-              fontSize = if (isPreview) 8.5.sp else 12.sp,
-              lineHeight = if (isPreview) 11.5.sp else 16.sp,
-              color = palette.primaryText,
-              shadow = textShadow,
-            ),
-            maxLines = 5,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-
-        if (settings.showArabicText) {
-          Spacer(modifier = Modifier.height(if (isPreview) 3.dp else 5.dp))
-          CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+      ) { displayedVerse ->
+        Column(modifier = Modifier.fillMaxWidth()) {
+          if (settings.showSurahBadge) {
             Text(
-              text = verse.arabic,
+              text = "${displayedVerse.surahName} ${displayedVerse.surahNumber}:${displayedVerse.ayahNumber}",
               style = TextStyle(
-                fontFamily = AmiriFontFamily,
-                fontSize = if (isPreview) 12.sp else 16.sp,
-                lineHeight = if (isPreview) 18.sp else 24.sp,
-                color = palette.secondaryText,
+                fontFamily = PlusJakartaFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (isPreview) 10.5.sp else 13.5.sp,
+                color = palette.accentColor,
                 shadow = textShadow,
               ),
-              textAlign = TextAlign.Right,
-              maxLines = 2,
+              maxLines = 1,
               overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(modifier = Modifier.height(if (isPreview) 1.dp else 3.dp))
+          }
+
+          if (settings.showTurkishMeal) {
+            Text(
+              text = displayedVerse.turkish,
+              style = TextStyle(
+                fontFamily = PlusJakartaFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (isPreview) 8.5.sp else 12.sp,
+                lineHeight = if (isPreview) 11.5.sp else 16.sp,
+                color = palette.primaryText,
+                shadow = textShadow,
+              ),
+              maxLines = 5,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+
+          if (settings.showArabicText) {
+            Spacer(modifier = Modifier.height(if (isPreview) 3.dp else 5.dp))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+              Text(
+                text = displayedVerse.arabic,
+                style = TextStyle(
+                  fontFamily = AmiriFontFamily,
+                  fontSize = if (isPreview) 12.sp else 16.sp,
+                  lineHeight = if (isPreview) 18.sp else 24.sp,
+                  color = palette.secondaryText,
+                  shadow = textShadow,
+                ),
+                textAlign = TextAlign.Right,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+              )
+            }
           }
         }
       }

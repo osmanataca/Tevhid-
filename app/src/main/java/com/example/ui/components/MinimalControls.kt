@@ -25,32 +25,30 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.EucalyptusElevated
-import com.example.ui.theme.EucalyptusInset
-import com.example.ui.theme.EucalyptusSurface
-import com.example.ui.theme.MossBackground
-import com.example.ui.theme.OffWhiteText
-import com.example.ui.theme.SageHairline
-import com.example.ui.theme.SageMutedText
-import com.example.ui.theme.SandCream
+import com.example.ui.theme.CopperAccent
+import com.example.ui.theme.DeepSlateInk
+import com.example.ui.theme.IznikTeal
+import com.example.ui.theme.MutedSlateInk
+import com.example.ui.theme.PorcelainHairline
+import com.example.ui.theme.RecessedSlate
+import com.example.ui.theme.TileWhite
 
 @Composable
 fun TevhidHairlineCard(
   modifier: Modifier = Modifier,
   highlighted: Boolean = false,
-  containerColor: Color = EucalyptusSurface,
+  containerColor: Color = TileWhite,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   Surface(
     modifier = modifier,
-    shape = RoundedCornerShape(18.dp),
+    shape = RoundedCornerShape(22.dp),
     color = containerColor,
     tonalElevation = 0.dp,
     shadowElevation = 0.dp,
     border = BorderStroke(
-      width = 1.dp,
-      color = if (highlighted) ChampagneGold.copy(alpha = 0.45f) else SageHairline,
+      width = if (highlighted) 1.5.dp else 1.dp,
+      color = if (highlighted) CopperAccent else PorcelainHairline,
     ),
   ) {
     Column(
@@ -71,12 +69,12 @@ fun TevhidSwitch(
     onCheckedChange = onCheckedChange,
     modifier = modifier,
     colors = SwitchDefaults.colors(
-      checkedThumbColor = MossBackground,
-      checkedTrackColor = SandCream,
+      checkedThumbColor = Color.White,
+      checkedTrackColor = IznikTeal,
       checkedBorderColor = Color.Transparent,
-      uncheckedThumbColor = SageMutedText,
-      uncheckedTrackColor = EucalyptusInset,
-      uncheckedBorderColor = SageHairline,
+      uncheckedThumbColor = Color.White,
+      uncheckedTrackColor = RecessedSlate,
+      uncheckedBorderColor = PorcelainHairline,
     ),
   )
 }
@@ -94,9 +92,9 @@ fun TevhidThinSlider(
     valueRange = valueRange,
     modifier = modifier,
     colors = SliderDefaults.colors(
-      thumbColor = SandCream,
-      activeTrackColor = ChampagneGold,
-      inactiveTrackColor = SageHairline,
+      thumbColor = CopperAccent,
+      activeTrackColor = IznikTeal,
+      inactiveTrackColor = PorcelainHairline,
       activeTickColor = Color.Transparent,
       inactiveTickColor = Color.Transparent,
     ),
@@ -114,9 +112,8 @@ fun <T> TevhidSegmentedControl(
 ) {
   Surface(
     modifier = modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(14.dp),
-    color = EucalyptusInset,
-    border = BorderStroke(1.dp, SageHairline),
+    shape = RoundedCornerShape(16.dp),
+    color = RecessedSlate,
   ) {
     Row(
       modifier = Modifier
@@ -135,13 +132,8 @@ fun <T> TevhidSegmentedControl(
         Surface(
           onClick = { onSelect(item) },
           modifier = itemModifier,
-          shape = RoundedCornerShape(10.dp),
-          color = if (selected) EucalyptusElevated else Color.Transparent,
-          border = if (selected) {
-            BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.4f))
-          } else {
-            null
-          },
+          shape = RoundedCornerShape(12.dp),
+          color = if (selected) IznikTeal else Color.Transparent,
         ) {
           Box(
             contentAlignment = Alignment.Center,
@@ -151,7 +143,7 @@ fun <T> TevhidSegmentedControl(
               text = labelFor(item),
               style = MaterialTheme.typography.labelLarge,
               fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-              color = if (selected) SandCream else SageMutedText,
+              color = if (selected) Color.White else MutedSlateInk,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -172,21 +164,22 @@ fun TevhidFilterPill(
   Surface(
     onClick = onClick,
     modifier = modifier.heightIn(min = 48.dp),
-    shape = RoundedCornerShape(14.dp),
-    color = if (selected) ChampagneGold.copy(alpha = 0.16f) else EucalyptusInset,
+    shape = RoundedCornerShape(50),
+    color = if (selected) IznikTeal else TileWhite,
     border = BorderStroke(
       width = 1.dp,
-      color = if (selected) ChampagneGold.copy(alpha = 0.55f) else SageHairline,
+      color = if (selected) IznikTeal else PorcelainHairline,
     ),
   ) {
     Box(
       contentAlignment = Alignment.Center,
-      modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
       Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
-        color = if (selected) OffWhiteText else SageMutedText,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        color = if (selected) Color.White else DeepSlateInk,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
