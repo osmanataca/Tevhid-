@@ -43,7 +43,13 @@ class LockScreenService : Service() {
   private lateinit var settingsStore: SettingsDataStore
 
   @Volatile
-  private var lastScreenOffAdvanceElapsedMs: Long = 0L
+  private var cachedSettings: com.example.model.LockScreenSettings? = null
+
+  @Volatile
+  private var lastVerseAdvanceElapsedMs: Long = 0L
+
+  @Volatile
+  private var hasFreshVerseForNextScreenOn: Boolean = false
 
   @Volatile
   private var lastTriggeredEzanKey: String? = null
@@ -58,12 +64,13 @@ class LockScreenService : Service() {
             try {
               advanceMutex.withLock {
                 val nowElapsed = SystemClock.elapsedRealtime()
-                val shouldAdvance = nowElapsed - lastScreenOffAdvanceElapsedMs >= 350L
+                val shouldAdvance = nowElapsed - lastVerseAdvanceElapsedMs >= 180L
                 val updated = if (shouldAdvance) {
-                  lastScreenOffAdvanceElapsedMs = nowElapsed
+                  lastVerseAdvanceElapsedMs = nowElapsed
+                  hasFreshVerseForNextScreenOn = true
                   advanceAndApplyVerse()
                 } else {
-                  settingsStore.currentSettings()
+                  getFastSettings()
                 }
                 if (updated.isLockScreenEnabled) {
                   launchLockScreenOverlay(freshVerseId = updated.currentVerseId)
@@ -79,18 +86,57 @@ class LockScreenService : Service() {
         }
 
         Intent.ACTION_SCREEN_ON -> {
+          val pendingResult = goAsync()
+          val wakeLock = acquireShortWakeLock()
           serviceScope.launch {
-            val updated = settingsStore.currentSettings()
-            if (updated.isLockScreenEnabled) {
-              launchLockScreenOverlay(freshVerseId = updated.currentVerseId)
+            try {
+              advanceMutex.withLock {
+                val nowElapsed = SystemClock.elapsedRealtime()
+                // If SCREEN_OFF didn't already prepare a fresh verse, switch RIGHT NOW
+                val shouldAdvance = !hasFreshVerseForNextScreenOn &&
+                  (nowElapsed - lastVerseAdvanceElapsedMs >= 180L)
+                val updated = if (shouldAdvance) {
+                  lastVerseAdvanceElapsedMs = nowElapsed
+                  advanceAndApplyVerse()
+                } else {
+                  getFastSettings()
+                }
+                // Consume flag so the very next SCREEN_ON/OFF always delivers a new verse
+                hasFreshVerseForNextScreenOn = false
+                if (updated.isLockScreenEnabled) {
+                  launchLockScreenOverlay(freshVerseId = updated.currentVerseId)
+                }
+              }
+            } finally {
+              runCatching {
+                if (wakeLock?.isHeld == true) wakeLock.release()
+              }
+              pendingResult.finish()
             }
           }
         }
 
         Intent.ACTION_USER_PRESENT -> {
-          // Keep home-screen widgets fresh after unlock
+          val pendingResult = goAsync()
+          val wakeLock = acquireShortWakeLock()
           serviceScope.launch {
-            TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
+            try {
+              advanceMutex.withLock {
+                val nowElapsed = SystemClock.elapsedRealtime()
+                if (nowElapsed - lastVerseAdvanceElapsedMs >= 180L) {
+                  lastVerseAdvanceElapsedMs = nowElapsed
+                  hasFreshVerseForNextScreenOn = true
+                  advanceAndApplyVerse()
+                } else {
+                  TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
+                }
+              }
+            } finally {
+              runCatching {
+                if (wakeLock?.isHeld == true) wakeLock.release()
+              }
+              pendingResult.finish()
+            }
           }
         }
 
@@ -106,6 +152,10 @@ class LockScreenService : Service() {
         }
       }
     }
+  }
+
+  private suspend fun getFastSettings(): com.example.model.LockScreenSettings {
+    return cachedSettings ?: settingsStore.currentSettings().also { cachedSettings = it }
   }
 
   private suspend fun checkAndPlayPrayerEzanIfEntered() {
@@ -135,7 +185,7 @@ class LockScreenService : Service() {
   }
 
   private suspend fun advanceAndApplyVerse(): com.example.model.LockScreenSettings {
-    val current = settingsStore.currentSettings()
+    val current = getFastSettings()
     val today = System.currentTimeMillis() / 86_400_000L
     val nextId = when (current.verseChangeMode) {
       com.example.model.VerseChangeMode.EVERY_UNLOCK -> {
@@ -158,18 +208,21 @@ class LockScreenService : Service() {
     }
 
     val updated = current.copy(currentVerseId = nextId, lastDailyVerseEpochDay = today)
+    cachedSettings = updated
 
-    // Render and push the lock screen wallpaper FIRST so the new verse is ready immediately
+    // Fast path: render and push system lock screen wallpaper FIRST with zero disk I/O ahead of it
     if (updated.autoUpdateSystemLockWallpaper) {
       LockWallpaperRenderer.applyToSystemLockScreen(this@LockScreenService, updated)
     }
 
-    // Persist and refresh secondary surfaces right after
-    settingsStore.commitVerseId(nextId)
-    val verse = VerseRepository.findById(updated.currentVerseId)
-    if (updated.isLockScreenEnabled || updated.autoUpdateSystemLockWallpaper) {
-      updateNotification("Sıradaki Ayet • ${verse.reference}", verse.turkish)
-      TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
+    // Persist and refresh secondary surfaces asynchronously so they never block the wallpaper swap
+    serviceScope.launch {
+      settingsStore.commitVerseId(nextId)
+      val verse = VerseRepository.findById(updated.currentVerseId)
+      if (updated.isLockScreenEnabled || updated.autoUpdateSystemLockWallpaper) {
+        updateNotification("Sıradaki Ayet • ${verse.reference}", verse.turkish)
+        TevhidAppWidgetProvider.updateAllWidgets(this@LockScreenService)
+      }
     }
     return updated
   }
@@ -188,6 +241,13 @@ class LockScreenService : Service() {
     super.onCreate()
     settingsStore = SettingsDataStore(this)
     createNotificationChannels()
+
+    // Keep settings mirrored in memory so screen toggles never stall on disk reads
+    serviceScope.launch {
+      settingsStore.settingsFlow.collect { latest ->
+        cachedSettings = latest
+      }
+    }
 
     val filter = IntentFilter().apply {
       addAction(Intent.ACTION_SCREEN_OFF)
@@ -240,7 +300,13 @@ class LockScreenService : Service() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
       } else {
-        // Warm cached background bitmap so first lock event renders with minimal latency
+        // Warm cached background bitmap, typefaces, and 32-verse queue immediately
+        cachedSettings = settings
+        VerseRepository.preloadQueue(
+          currentId = settings.currentVerseId,
+          category = settings.selectedCategory,
+          targetSize = 32,
+        )
         LockWallpaperRenderer.preloadBackground(this@LockScreenService, settings)
         val verse = VerseRepository.findById(settings.currentVerseId)
         updateNotification("Kilit Ekranında • ${verse.reference}", verse.turkish)

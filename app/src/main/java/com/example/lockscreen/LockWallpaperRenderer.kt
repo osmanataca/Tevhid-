@@ -42,6 +42,22 @@ object LockWallpaperRenderer {
   private val cacheLock = Any()
   private var cachedBgKey: BgCacheKey? = null
   private var cachedBgBitmap: Bitmap? = null
+  private var workingFrameBitmap: Bitmap? = null
+  private var cachedAmiri: Typeface? = null
+  private var cachedJakarta: Typeface? = null
+  private var cachedPlayfair: Typeface? = null
+
+  private fun ensureTypefaces(context: Context) {
+    if (cachedAmiri == null) {
+      cachedAmiri = ResourcesCompat.getFont(context, R.font.amiri) ?: Typeface.SERIF
+    }
+    if (cachedJakarta == null) {
+      cachedJakarta = ResourcesCompat.getFont(context, R.font.plus_jakarta_sans) ?: Typeface.SANS_SERIF
+    }
+    if (cachedPlayfair == null) {
+      cachedPlayfair = ResourcesCompat.getFont(context, R.font.playfair_display) ?: Typeface.SERIF
+    }
+  }
 
   suspend fun preloadBackground(
     context: Context,
@@ -51,6 +67,9 @@ object LockWallpaperRenderer {
       val metrics = context.resources.displayMetrics
       val width = metrics.widthPixels.coerceIn(720, 1080)
       val height = metrics.heightPixels.coerceIn(1280, 2400)
+      synchronized(cacheLock) {
+        ensureTypefaces(context)
+      }
       getOrCreateBackground(context, width, height, settings)
     }
   }
@@ -64,19 +83,42 @@ object LockWallpaperRenderer {
       val width = metrics.widthPixels.coerceIn(720, 1080)
       val height = metrics.heightPixels.coerceIn(1280, 2400)
 
-      val bg = getOrCreateBackground(context, width, height, settings)
-      val frame = bg.copy(Bitmap.Config.ARGB_8888, true)
-      val canvas = Canvas(frame)
-
-      drawEditorialLockCard(context, canvas, width, height, settings)
-
       val wm = WallpaperManager.getInstance(context)
-      wm.setBitmap(frame, null, true, WallpaperManager.FLAG_LOCK)
-      frame.recycle()
+      synchronized(cacheLock) {
+        ensureTypefaces(context)
+        val bg = getOrCreateBackgroundLocked(context, width, height, settings)
+        val frame = getOrCreateWorkingFrameLocked(width, height)
+        val canvas = Canvas(frame)
+        // Fast blit of cached mosque background onto reused frame buffer
+        canvas.drawBitmap(bg, 0f, 0f, null)
+        drawEditorialLockCard(context, canvas, width, height, settings)
+        wm.setBitmap(frame, null, true, WallpaperManager.FLAG_LOCK)
+        Unit
+      }
+    }
+  }
+
+  private fun getOrCreateWorkingFrameLocked(width: Int, height: Int): Bitmap {
+    val existing = workingFrameBitmap
+    if (existing != null && !existing.isRecycled && existing.width == width && existing.height == height) {
+      return existing
+    }
+    existing?.let { if (!it.isRecycled) it.recycle() }
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+      workingFrameBitmap = it
     }
   }
 
   private fun getOrCreateBackground(
+    context: Context,
+    width: Int,
+    height: Int,
+    settings: LockScreenSettings,
+  ): Bitmap = synchronized(cacheLock) {
+    getOrCreateBackgroundLocked(context, width, height, settings)
+  }
+
+  private fun getOrCreateBackgroundLocked(
     context: Context,
     width: Int,
     height: Int,
@@ -89,19 +131,17 @@ object LockWallpaperRenderer {
       height = height,
       dimAlphaBucket = (settings.wallpaperDimAlpha * 100).toInt(),
     )
-    synchronized(cacheLock) {
-      val existing = cachedBgBitmap
-      if (existing != null && !existing.isRecycled && cachedBgKey == key) {
-        return existing
-      }
-      val fresh = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-      val canvas = Canvas(fresh)
-      drawBackground(context, canvas, width, height, settings)
-      cachedBgBitmap?.let { old -> if (!old.isRecycled) old.recycle() }
-      cachedBgBitmap = fresh
-      cachedBgKey = key
-      return fresh
+    val existing = cachedBgBitmap
+    if (existing != null && !existing.isRecycled && cachedBgKey == key) {
+      return existing
     }
+    val fresh = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(fresh)
+    drawBackground(context, canvas, width, height, settings)
+    cachedBgBitmap?.let { old -> if (!old.isRecycled) old.recycle() }
+    cachedBgBitmap = fresh
+    cachedBgKey = key
+    return fresh
   }
 
   private fun drawBackground(
@@ -243,9 +283,9 @@ object LockWallpaperRenderer {
     val dividerColor = if (isLight) "#261B644A".toColorInt() else "#33FFFFFF".toColorInt()
     val shadowColor = if (isLight) "#00000000".toColorInt() else "#66000812".toColorInt()
 
-    val amiriTypeface = ResourcesCompat.getFont(context, R.font.amiri) ?: Typeface.SERIF
-    val jakartaTypeface = ResourcesCompat.getFont(context, R.font.plus_jakarta_sans) ?: Typeface.SANS_SERIF
-    val playfairTypeface = ResourcesCompat.getFont(context, R.font.playfair_display) ?: Typeface.SERIF
+    val amiriTypeface = cachedAmiri ?: ResourcesCompat.getFont(context, R.font.amiri) ?: Typeface.SERIF
+    val jakartaTypeface = cachedJakarta ?: ResourcesCompat.getFont(context, R.font.plus_jakarta_sans) ?: Typeface.SANS_SERIF
+    val playfairTypeface = cachedPlayfair ?: ResourcesCompat.getFont(context, R.font.playfair_display) ?: Typeface.SERIF
 
     val verse = VerseRepository.findById(settings.currentVerseId)
     val now = Calendar.getInstance()

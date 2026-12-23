@@ -116,7 +116,7 @@ object VerseRepository {
     Verse(106, "Müzemmil", 73, "8", "وَاذْكُرِ اسْمَ رَبِّكَ وَتَبَتَّلْ إِلَيْهِ تَبْتِيلًا", "Rabbinin adını an ve bütün gönlünle O'na yönel.", VerseCategory.DUA),
     Verse(107, "Asr", 103, "1-3", "وَالْعَصْرِ ۝ إِنَّ الْإِنْسَانَ لَفِي خُسْرٍ ۝ إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ", "Asra yemin olsun ki insan gerçekten ziyandadır; ancak iman edip salih amel işleyenler müstesna.", VerseCategory.TEFEKKUR),
     Verse(108, "Kevser", 108, "1-2", "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ ۝ فَصَلِّ لِرَبِّكَ وَانْحَرْ", "Şüphesiz biz sana Kevser'i verdik. Öyleyse Rabbin için namaz kıl ve kurban kes.", VerseCategory.SUKUR),
-  ) + VerseCatalogExtended.verses
+  ) + VerseCatalogExtended.verses + VerseCatalogMore.verses
 
   val esmaList: List<EsmaName> = listOf(
     EsmaName(1, "اَلرَّحْمٰنُ", "Er-Rahmân", "Dünyada bütün mahlûkata merhamet eden"),
@@ -137,8 +137,8 @@ object VerseRepository {
 
   private val versesById: Map<Int, Verse> by lazy { verses.associateBy { it.id } }
 
-  private const val PRELOAD_QUEUE_TARGET = 16
-  private const val RECENT_HISTORY_LIMIT = 20
+  private const val PRELOAD_QUEUE_TARGET = 32
+  private const val RECENT_HISTORY_LIMIT = 40
 
   private val queueLock = Any()
   private val preloadedQueue = ArrayDeque<Verse>()

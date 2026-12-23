@@ -17,10 +17,10 @@ import org.junit.Test
 
 class ExampleUnitTest {
   @Test
-  fun verseRepository_hasOverTwoHundredUniqueVersesAndAvoidsRecentRepeats() {
-    assertTrue(VerseRepository.verses.size >= 200)
+  fun verseRepository_hasAtLeastThreeHundredFiftyUniqueVersesAndAvoidsRecentRepeats() {
+    assertTrue(VerseRepository.verses.size >= 350)
     assertEquals(VerseRepository.verses.size, VerseRepository.verses.map { it.id }.toSet().size)
-    val recent = (1..20).toSet()
+    val recent = (1..40).toSet()
     val picked = VerseRepository.pickNextVerse(currentId = 1, category = null, recentIds = recent)
     assertNotEquals(1, picked.id)
     assertFalse(picked.id in recent)
@@ -68,19 +68,19 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun verseQueue_preloadsSixteenVersesAndAvoidsImmediateRepeats() {
-    VerseRepository.preloadQueue(currentId = 1, category = null, targetSize = 16)
-    assertEquals(16, VerseRepository.preloadedQueueSize())
+  fun verseQueue_preloadsThirtyTwoVersesAndAvoidsImmediateRepeats() {
+    VerseRepository.preloadQueue(currentId = 1, category = null, targetSize = 32)
+    assertEquals(32, VerseRepository.preloadedQueueSize())
 
     val seen = mutableListOf<Int>()
     var current = 1
-    repeat(12) {
+    repeat(24) {
       val next = VerseRepository.popNextFromQueue(currentId = current, category = null)
       assertNotEquals(current, next.id)
       assertFalse(next.id in seen)
       seen.add(next.id)
       current = next.id
     }
-    assertTrue(VerseRepository.preloadedQueueSize() >= 12)
+    assertTrue(VerseRepository.preloadedQueueSize() >= 28)
   }
 }
